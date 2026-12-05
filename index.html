@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="noindex,nofollow">
+<title>Talk to JARVIS</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:#111;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+main{max-width:640px;margin:0 auto;padding:14px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center}
+header b{font-size:22px;letter-spacing:.02em}
+header a{font-size:14px;color:#333;text-decoration:none;border:1px solid #ddd;border-radius:12px;padding:9px 12px}
+#orbw{position:relative;width:min(80vw,340px);height:min(80vw,340px);margin:22px auto 10px}
+#orb{width:100%;height:100%;border-radius:50%;
+ background:radial-gradient(circle at 30% 28%,#9fe8d0 0,#2aa27f 30%,#14705f 52%,#2c8fb0 78%,#b9d8f5 100%);
+ box-shadow:0 18px 50px rgba(20,112,95,.25);transition:transform .25s}
+#orb.listen{animation:breathe 3s ease-in-out infinite}
+#orb.talk{animation:pulse .9s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+#ctr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px}
+#talk{display:flex;align-items:center;gap:12px;border:0;border-radius:40px;background:rgba(235,247,243,.95);padding:10px 22px 10px 10px;font-size:19px;cursor:pointer;color:#111;min-height:56px}
+#talk .ic{width:44px;height:44px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px}
+#talk.on .ic{background:#c0392b}
+#mute{width:52px;height:52px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:20px;cursor:pointer;display:none}
+#mute.show{display:block}#mute.off{background:#ffdede}
+#stat{text-align:center;color:#555;font-size:14px;min-height:20px;margin:4px 0 12px}
+#typebox{display:flex;gap:8px;border:1px solid #e3e3e3;border-radius:18px;padding:8px;margin:8px 0}
+#typebox input{flex:1;border:0;outline:0;font-size:16px;padding:8px}
+#typebox button{border:0;border-radius:12px;background:#111;color:#fff;padding:10px 16px;font-size:15px;cursor:pointer}
+.box{border:1px solid #e3e3e3;border-radius:18px;padding:12px 14px;margin:12px 0}
+.box h3{margin:0 0 8px;font-size:12px;letter-spacing:.12em;color:#14705f}
+#lkbox{border:2px solid #2aa27f;background:#f3fbf8}
+.lkitem{border-top:1px solid #d9eee7;padding:8px 0;font-size:15px}.lkitem:first-child{border-top:0}
+.q{color:#777;font-size:12px;margin-bottom:4px}
+a.lb{display:block;background:#fff;border:1px solid #9fd3c4;border-radius:12px;padding:13px 12px;margin:6px 0;color:#0b6b57;text-decoration:none;font-weight:600;font-size:16px}
+.opt{display:block;background:#fff7ef;border:1px solid #f0cfa8;border-radius:12px;padding:12px;margin:6px 0;color:#7a4a12}
+.new{color:#2aa27f;font-weight:700;font-size:11px;margin-left:6px}
+#tx{max-height:240px;overflow:auto;font-size:15px}#tx p{margin:6px 0}#tx .u{color:#7a4a12}#tx .a{color:#0f3d4a}
+.foot{text-align:center;font-size:13px;color:#777;margin:16px 0}.foot a{color:#14705f}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><b>JARVIS</b><a href="https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis">Dashboard</a></header>
+
+<div id="orbw"><div id="orb"></div>
+ <div id="ctr">
+  <button id="talk" aria-label="Talk to JARVIS"><span class="ic">🎙</span><span id="talkt">Talk to JARVIS</span></button>
+  <button id="mute" aria-label="Mute microphone">🔇</button>
+ </div>
+</div>
+<div id="stat">Tap Talk to JARVIS. Allow the microphone the first time.</div>
+
+<form id="typebox"><input id="msg" placeholder="Or type to JARVIS" autocomplete="off"><button>Send</button></form>
+
+<div class="box" id="lkbox"><h3>LINKS, RECOMMENDATIONS &amp; OPTIONS</h3>
+ <div id="lk"><p class="q">Anything JARVIS tells you about (forms, emails, pages, choices) appears here, ready to tap.</p></div>
+</div>
+
+<div class="box"><h3>CONVERSATION</h3><div id="tx"><p class="q">Your words and JARVIS's answers appear here.</p></div></div>
+
+<p class="foot">Trouble with the microphone? <a href="tel:+16615183246">Call JARVIS instead: (661) 518-3246</a> — links are texted to you.</p>
+</main>
+
+<script type="module">
+import { Conversation } from 'https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.39.1/+esm';
+{
+const AGENT = 'agent_2501m918ks56f2ms2w24rz0605zk';
+const $ = id => document.getElementById(id);
+let conv = null, lock = null, muted = false, items = [];
+try { items = JSON.parse(localStorage.getItem('jarvisLinks') || '[]'); } catch (e) { items = []; }
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function lineHtml(l) {
+  const m = l.match(/^\[([^\]]+)\]\((https?:[^)\s]+)\)\s*(.*)$/);
+  if (m) return '<a class="lb" target="_blank" rel="noopener" href="' + esc(m[2]) + '">' + esc(m[1]) + ' ↗</a>' + (m[3] ? '<div class="q">' + esc(m[3]) + '</div>' : '');
+  const u = l.match(/https?:\/\/\S+/);
+  if (u) { const lab = l.replace(u[0], '').replace(/[:\-–]\s*$/, '').trim() || 'Open link'; return '<a class="lb" target="_blank" rel="noopener" href="' + esc(u[0].replace(/[).,]+$/, '')) + '">' + esc(lab) + ' ↗</a>'; }
+  return '<span class="opt">' + esc(l.replace(/^Option:\s*/i, '☐ ')) + '</span>';
+}
+function render() {
+  if (!items.length) return;
+  $('lk').innerHTML = items.slice(0, 15).map((it, i) => {
+    const lines = String(it.text || '').split(/\n+/).map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
+    return '<div class="lkitem"><div class="q">' + esc(it.time) + (i === 0 && it.fresh ? '<span class="new">NEW</span>' : '') + '</div>' + lines.map(lineHtml).join('') + '</div>';
+  }).join('');
+}
+function addLinks(text) {
+  const t = String(text || '').trim();
+  if (!t || /^-?\s*Nothing to do/i.test(t)) return;
+  items.forEach(x => x.fresh = false);
+  items.unshift({ time: new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}), text: t, fresh: true });
+  items = items.slice(0, 30);
+  try { localStorage.setItem('jarvisLinks', JSON.stringify(items)); } catch (e) {}
+  render();
+  $('lkbox').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+}
+function say(src, msg) {
+  const tx = $('tx');
+  if (tx.dataset.s !== '1') { tx.innerHTML = ''; tx.dataset.s = '1'; }
+  const p = document.createElement('p');
+  p.className = src === 'user' ? 'u' : 'a';
+  p.textContent = (src === 'user' ? 'You: ' : 'JARVIS: ') + msg;
+  tx.appendChild(p); tx.scrollTop = tx.scrollHeight;
+}
+const stat = s => { $('stat').textContent = s; };
+function ui(on) {
+  $('talk').classList.toggle('on', on);
+  $('talkt').textContent = on ? 'End' : 'Talk to JARVIS';
+  $('mute').classList.toggle('show', on);
+  if (!on) { $('orb').className = ''; muted = false; $('mute').classList.remove('off'); }
+}
+async function keepAwake() { try { lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+
+async function start() {
+  stat('Connecting…');
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    s.getTracks().forEach(t => t.stop());
+  } catch (e) {
+    stat('Microphone blocked. Tap the icon left of the web address → Permissions → Microphone → Allow, then tap Talk again. Or call (661) 518-3246.');
+    return;
+  }
+  const opts = {
+    agentId: AGENT,
+    clientTools: { show_links: async ({ links }) => { addLinks(links); return 'shown'; } },
+    onConnect: () => { ui(true); $('orb').className = 'listen'; stat('Listening. Talk any time — links appear below.'); keepAwake(); },
+    onDisconnect: () => { conv = null; ui(false); stat('Call ended. Your links stay below. Tap Talk to start again.'); try { lock && lock.release(); } catch (e) {} lock = null; },
+    onError: e => { stat('Connection problem: ' + (e && e.message ? e.message : e) + '. Tap Talk to reconnect.'); },
+    onModeChange: m => { const sp = m && m.mode === 'speaking'; $('orb').className = sp ? 'talk' : 'listen'; if (conv) stat(sp ? 'JARVIS is speaking…' : (muted ? 'Muted' : 'Listening…')); },
+    onMessage: m => { if (m && m.message) say(m.source, m.message); }
+  };
+  try { conv = await Conversation.startSession({ ...opts, connectionType: 'webrtc' }); }
+  catch (e1) {
+    try { conv = await Conversation.startSession({ ...opts, connectionType: 'websocket' }); }
+    catch (e2) { conv = null; ui(false); stat('Could not connect: ' + (e2 && e2.message ? e2.message : e2) + '. Try again, or call (661) 518-3246.'); }
+  }
+}
+$('talk').onclick = async () => {
+  if (conv) { stat('Ending…'); try { await conv.endSession(); } catch (e) {} return; }
+  start();
+};
+$('mute').onclick = () => {
+  if (!conv) return;
+  muted = !muted;
+  try { conv.setMicMuted(muted); } catch (e) {}
+  $('mute').classList.toggle('off', muted);
+  stat(muted ? 'Muted — tap the speaker to unmute' : 'Listening…');
+};
+$('typebox').onsubmit = async ev => {
+  ev.preventDefault();
+  const v = $('msg').value.trim(); if (!v) return;
+  if (!conv) { await start(); if (!conv) return; }
+  try { conv.sendUserMessage(v); say('user', v); $('msg').value = ''; } catch (e) { stat('Could not send: ' + e.message); }
+};
+document.addEventListener('visibilitychange', () => { if (conv && document.visibilityState === 'visible' && !lock) keepAwake(); });
+render();
+}
+</script>
+</body>
+</html>
