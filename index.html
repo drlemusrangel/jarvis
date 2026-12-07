@@ -100,7 +100,7 @@ let KEY=qsKey;try{if(qsKey)localStorage.setItem('jarvis_k',qsKey);else KEY=local
 const VP_URL='https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis-voiceprint';
 const MODEL_URL='https://huggingface.co/moeru-ai/sherpaw-campplus-zh-en-advanced/resolve/5fc23543ac94200ae77514cf1c40596c5d70f6e8/install/bin/wasm/preload.data';
 const SR=16000,FRAME=320,WIN=0.9,MAXWIN=1.6,OWNER_MEMORY=6000,MAX_HOLD=1700,OWNER_TAIL=250;
-const VERSION='talk-v1';
+const VERSION='talk-v2';
 const PASSAGES=['JARVIS, this is Doctor Lemus-Rangel. I am recording my voice so that you listen only to me, even in a busy cafe, a park or a hospital hallway.','Remind me tomorrow morning to call the IPA in Bakersfield, check on the referral network, and block two hours on Friday afternoon for charting and follow-up notes.','Do I have any reminders from my conversations? Read me the most important ones first, then help me turn the simple ones into tasks, a YouTube video or an Instagram post.'];
 const $=id=>document.getElementById(id);
 const stat=s=>{$('stat').textContent=s;};
@@ -110,6 +110,7 @@ window.addEventListener('unhandledrejection',e=>diag('promise_error',{msg:String
 
 // ---------- links box + conversation (same as before) ----------
 let items=[];try{items=JSON.parse(localStorage.getItem('jarvisLinks')||'[]');}catch(e){items=[];}
+items.forEach(x=>x.fresh=false); // NEW only marks links that arrived during this visit
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function lineHtml(l){
   const m=l.match(/^\[([^\]]+)\]\((https?:[^)\s]+)\)\s*(.*)$/);
@@ -123,17 +124,25 @@ function render(){
   $('lk').innerHTML=items.slice(0,15).map((it,i)=>{const lines=String(it.text||'').split(/\n+/).map(l=>l.replace(/^\s*[-*•]\s*/,'').trim()).filter(Boolean);
     return '<div class="lkitem"><div class="q">'+esc(it.time)+(i===0&&it.fresh?'<span class="new">NEW</span>':'')+'</div>'+lines.map(lineHtml).join('')+'</div>';}).join('');
 }
-function addLinks(text){
+const normT=s=>String(s||'').replace(/\s+/g,' ').trim();
+function addLinks(text,sid,at){
   const t=String(text||'').trim();
-  if(!t||/^-?\s*Nothing to do/i.test(t))return;
+  if(!t||/^-?\s*Nothing to do/i.test(t))return false;
+  if(sid!=null&&items.some(x=>x.sid===sid))return false;
+  const ex=items.find(x=>normT(x.text)===normT(t));if(ex){if(sid!=null&&ex.sid==null){ex.sid=sid;try{localStorage.setItem('jarvisLinks',JSON.stringify(items));}catch(e){}}return false;}
   items.forEach(x=>x.fresh=false);
-  items.unshift({time:new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),text:t,fresh:true});
+  const d=at?new Date(at):new Date();
+  items.unshift({time:d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),text:t,fresh:true,sid:sid==null?null:sid});
   items=items.slice(0,30);
   try{localStorage.setItem('jarvisLinks',JSON.stringify(items));}catch(e){}
-  render();$('lkbox').scrollIntoView({behavior:'smooth',block:'nearest'});
+  render();$('lkbox').scrollIntoView({behavior:'smooth',block:'nearest'});return true;
 }
+// Pull the links JARVIS saved for this call from the server, so the box refreshes even if the voice model forgets to push them.
+let convId=null,linkTimer=null;
+async function pullLinks(conv){if(!KEY)return;try{const r=await fetch(VP_URL,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({k:KEY,action:'links',conv:conv||''})});if(!r.ok)return;const j=await r.json();const list=(j&&j.items)||[];for(let i=list.length-1;i>=0;i--)addLinks(list[i].panel,list[i].id,list[i].at);}catch(e){}}
+function linkPolling(on){clearInterval(linkTimer);linkTimer=null;if(on)linkTimer=setInterval(()=>pullLinks(convId),4000);}
 function say(src,msg){const tx=$('tx');if(tx.dataset.s!=='1'){tx.innerHTML='';tx.dataset.s='1';}const p=document.createElement('p');p.className=src==='user'?'u':'a';p.textContent=(src==='user'?'You: ':'JARVIS: ')+msg;tx.appendChild(p);tx.scrollTop=tx.scrollHeight;}
-render();
+render();pullLinks('');
 
 // ---------- voice engine (runs on the phone) ----------
 const workerSrc=`
@@ -289,11 +298,13 @@ async function start(){
     while(pendingText.length){const v=pendingText.shift();ws.send(JSON.stringify({type:'user_message',text:v}));}};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(x){return;}
     switch(m.type){
+      case 'conversation_initiation_metadata':convId=(m.conversation_initiation_metadata_event&&m.conversation_initiation_metadata_event.conversation_id)||null;linkPolling(true);break;
+      case 'agent_tool_response':setTimeout(()=>pullLinks(convId),600);break;
       case 'ping':ws.send(JSON.stringify({type:'pong',event_id:m.ping_event.event_id}));break;
       case 'audio':audioIn++;if(m.audio_event.event_id>=lastInterrupt&&m.audio_event.audio_base_64)play(m.audio_event.audio_base_64);break;
       case 'interruption':lastInterrupt=m.interruption_event.event_id;stopPlay();break;
       case 'user_transcript':if(m.user_transcription_event&&m.user_transcription_event.user_transcript)say('user',m.user_transcription_event.user_transcript);break;
-      case 'agent_response':if(m.agent_response_event&&m.agent_response_event.agent_response)say('ai',m.agent_response_event.agent_response);break;
+      case 'agent_response':if(m.agent_response_event&&m.agent_response_event.agent_response)say('ai',m.agent_response_event.agent_response);setTimeout(()=>pullLinks(convId),800);break;
       case 'client_tool_call':{const c=m.client_tool_call;let res='shown',err=false;if(c.tool_name==='show_links')addLinks(c.parameters&&c.parameters.links);else{res='not available on this page';err=true;}
         ws.send(JSON.stringify({type:'client_tool_result',tool_call_id:c.tool_call_id,result:res,is_error:err}));break;}
       case 'error':diag('server_error',{msg:JSON.stringify(m).slice(0,300)});break;}};
@@ -301,7 +312,7 @@ async function start(){
   ws.onerror=()=>{stat('Connection problem. Tap Talk to reconnect.');};
   let last=0;clearInterval(statTimer);statTimer=setInterval(()=>{if(!live){clearInterval(statTimer);return;}if(Date.now()-last>15000){last=Date.now();diag('call_stats',Object.assign({raw:rawFrames,ctx:ac&&ac.state,sentChunks,heardBack:audioIn},gate.stats()));}},1000);
 }
-function end(fromServer){live=false;micIdle();try{gate&&gate.flush();}catch(e){}try{ws&&ws.readyState<2&&ws.close();}catch(e){}ws=null;stopPlay();ui(false);try{lock&&lock.release();}catch(e){}lock=null;
+function end(fromServer){live=false;linkPolling(false);if(convId){const c=convId;setTimeout(()=>pullLinks(c),1500);setTimeout(()=>pullLinks(c),6000);}micIdle();try{gate&&gate.flush();}catch(e){}try{ws&&ws.readyState<2&&ws.close();}catch(e){}ws=null;stopPlay();ui(false);try{lock&&lock.release();}catch(e){}lock=null;
   stat(fromServer?'Call ended. Your links stay below. Tap Talk to start again.':'Call ended. Tap Talk to start again.');vfShow('Voice filter ON — listens only to you',0,false);}
 $('talk').onclick=()=>{if(testing)return;if(live){stat('Ending…');end(false);return;}start().catch(e=>{diag('call_start_failed',{msg:String(e&&e.message||e)});live=false;ui(false);stat('Could not connect: '+(e&&e.message?e.message:e)+'. Try again, or call (661) 518-3246.');});};
 $('mute').onclick=()=>{if(!live)return;muted=!muted;$('mute').classList.toggle('off',muted);stat(muted?'Muted — tap the speaker to unmute':'Listening… only your voice gets through');};
