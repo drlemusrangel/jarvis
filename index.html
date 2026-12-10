@@ -2,165 +2,350 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffffff">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04050a">
 <meta name="robots" content="noindex,nofollow">
-<title>Talk to JARVIS</title>
+<title>JARVIS</title>
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;background:#fff;color:#111;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
-main{max-width:640px;margin:0 auto;padding:14px 16px 40px}
-header{display:flex;justify-content:space-between;align-items:center}
-header b{font-size:22px;letter-spacing:.02em}
-header a{font-size:14px;color:#333;text-decoration:none;border:1px solid #ddd;border-radius:12px;padding:9px 12px}
-#orbw{position:relative;width:min(80vw,340px);height:min(80vw,340px);margin:22px auto 10px}
-#orb{width:100%;height:100%;border-radius:50%;
- background:radial-gradient(circle at 30% 28%,#9fe8d0 0,#2aa27f 30%,#14705f 52%,#2c8fb0 78%,#b9d8f5 100%);
- box-shadow:0 18px 50px rgba(20,112,95,.25);transition:transform .25s}
-#orb.listen{animation:breathe 3s ease-in-out infinite}
-#orb.talk{animation:pulse .9s ease-in-out infinite}
-@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
-@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
-#ctr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px}
-#talk{display:flex;align-items:center;gap:12px;border:0;border-radius:40px;background:rgba(235,247,243,.95);padding:10px 22px 10px 10px;font-size:19px;cursor:pointer;color:#111;min-height:56px}
-#talk .ic{width:44px;height:44px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px}
-#talk.on .ic{background:#c0392b}
-#mute{width:52px;height:52px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:20px;cursor:pointer;display:none}
-#mute.show{display:block}#mute.off{background:#ffdede}
-#stat{text-align:center;color:#555;font-size:14px;min-height:20px;margin:4px 0 8px}
-#vf{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;color:#14705f;margin:0 0 10px}
-#vf .m{width:110px;height:8px;background:#e6efec;border-radius:6px;overflow:hidden}#vf .m>div{height:100%;width:0;background:#9aa;transition:width .15s}
-#vf.blocked{color:#b45309}
-#typebox{display:flex;gap:8px;border:1px solid #e3e3e3;border-radius:18px;padding:8px;margin:8px 0}
-#typebox input{flex:1;border:0;outline:0;font-size:16px;padding:8px}
-#typebox button{border:0;border-radius:12px;background:#111;color:#fff;padding:10px 16px;font-size:15px;cursor:pointer}
-.box{border:1px solid #e3e3e3;border-radius:18px;padding:12px 14px;margin:12px 0}
-.box h3{margin:0 0 8px;font-size:12px;letter-spacing:.12em;color:#14705f}
-#lkbox{border:2px solid #2aa27f;background:#f3fbf8}
-.lkitem{border-top:1px solid #d9eee7;padding:8px 0;font-size:15px}.lkitem:first-child{border-top:0}
-.q{color:#777;font-size:12px;margin-bottom:4px}
-a.lb{display:block;background:#fff;border:1px solid #9fd3c4;border-radius:12px;padding:13px 12px;margin:6px 0;color:#0b6b57;text-decoration:none;font-weight:600;font-size:16px}
-.opt{display:block;background:#fff7ef;border:1px solid #f0cfa8;border-radius:12px;padding:12px;margin:6px 0;color:#7a4a12}
-.new{color:#2aa27f;font-weight:700;font-size:11px;margin-left:6px}
-#tx{max-height:240px;overflow:auto;font-size:15px}#tx p{margin:6px 0}#tx .u{color:#7a4a12}#tx .a{color:#0f3d4a}
-#enroll{border:2px solid #14705f;background:#f3fbf8;display:none}
-#enroll .passage{font-size:18px;background:#fff;border:1px solid #cfe7df;border-radius:12px;padding:12px;margin:8px 0}
-.bar{height:10px;background:#e6efec;border-radius:6px;overflow:hidden;margin:8px 0 4px}.bar>div{height:100%;width:0;background:#2aa27f}
-.btn{border:0;border-radius:12px;background:#111;color:#fff;padding:11px 16px;font-size:15px;cursor:pointer;margin:4px 6px 4px 0}.btn.alt{background:#eef5f3;color:#14705f}
-details.box summary{cursor:pointer;font-size:12px;letter-spacing:.12em;color:#14705f;font-weight:700}
-input[type=range]{width:100%}
-.foot{text-align:center;font-size:13px;color:#777;margin:16px 0}.foot a{color:#14705f}
+:root{--h:200;--h2:280;--acc:hsl(var(--h) 95% 62%);--acc2:hsl(var(--h2) 90% 66%);--txt:#e9eef8;--mut:#8f9bb3;--glass:rgba(14,18,30,.62);--line:rgba(255,255,255,.09)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#04050a;color:var(--txt);font-family:-apple-system,"SF Pro Text",Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+#fx{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;display:block}
+main{position:relative;z-index:1;max-width:680px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 110px)}
+header{display:flex;justify-content:space-between;align-items:flex-start}
+.brand{font-weight:800;font-size:20px;letter-spacing:.42em;background:linear-gradient(90deg,#fff,var(--acc) 60%,var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand small{display:block;font-size:10px;font-weight:600;letter-spacing:.22em;color:var(--mut);-webkit-text-fill-color:var(--mut);margin-top:4px}
+.hdr-r{text-align:right;font-size:12px;color:var(--mut);line-height:1.5}
+.hdr-r a{display:inline-block;margin-top:6px;color:var(--txt);text-decoration:none;font-size:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:10px;padding:6px 10px}
+#hero{height:min(62vw,330px);position:relative;cursor:pointer}
+#theme{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:10px;letter-spacing:.24em;color:var(--mut);text-transform:uppercase;opacity:.8}
+#stat{text-align:center;text-shadow:0 1px 6px #000,font-size:15px;color:#dfe7f5;min-height:22px;margin:2px 0 4px;--x:0 0 14px hsl(var(--h) 90% 50% / .6)}
+#vf{display:flex;align-items:center;gap:8px;justify-content:center;font-size:12px;color:var(--acc);margin:0 0 8px}
+#vf .m{width:90px;height:5px;background:rgba(255,255,255,.08);border-radius:6px;overflow:hidden}#vf .m>div{height:100%;width:0;background:var(--acc);transition:width .15s}
+#vf.blocked{color:#f59e0b}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0 4px}
+.chip{font-size:12px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:999px;padding:6px 11px;color:var(--txt);text-decoration:none}
+.chip b{color:var(--acc)}.chip.warn b{color:#fb923c}
+.card{background:var(--glass);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.card h3{margin:0 0 10px;font-size:11px;letter-spacing:.2em;color:var(--acc);display:flex;justify-content:space-between;align-items:center}
+.card h3 a,.card h3 button{font-size:11px;letter-spacing:.04em;color:var(--mut);text-decoration:none;background:none;border:0;cursor:pointer;padding:0}
+.badge{background:var(--acc);color:#04050a;border-radius:999px;padding:2px 8px;font-size:11px;letter-spacing:0;margin-left:6px}
+.grp{border-top:1px solid var(--line);padding:10px 0 4px}.grp:first-of-type{border-top:0;padding-top:0}
+.when{font-size:11px;color:var(--mut);margin-bottom:6px}.new{color:var(--acc);font-weight:700;margin-left:6px}
+.dec{border:1px solid hsl(var(--h2) 80% 60% / .35);background:hsl(var(--h2) 60% 20% / .25);border-radius:14px;padding:11px 12px;margin:7px 0}
+.dec p{margin:0 0 9px;font-size:15px;line-height:1.35}
+.dec .row{display:flex;gap:8px}
+.dec button{flex:1;border:0;border-radius:11px;padding:11px 8px;font-size:15px;font-weight:600;cursor:pointer}
+.ok{background:linear-gradient(135deg,var(--acc),hsl(calc(var(--h) + 30) 90% 55%));color:#04050a}
+.no{background:rgba(255,255,255,.08);color:var(--txt);border:1px solid var(--line)!important}
+.dec.done{opacity:.75}.dec .res{font-size:13px;color:var(--mut)}.dec .res b{color:var(--acc)}.dec.nope .res b{color:#cbd5e1}
+a.lb{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:12px;margin:6px 0;color:var(--txt);text-decoration:none;font-weight:600;font-size:15px}
+a.lb span{color:var(--acc)}
+.note{font-size:13px;color:var(--mut);margin:4px 0}
+.plan-h{font-size:15px;line-height:1.45;margin:0 0 8px}
+details summary{cursor:pointer;color:var(--acc);font-size:13px;list-style:none}details summary::-webkit-details-marker{display:none}
+.plan-b{font-size:14px;line-height:1.45;color:#d5ddeb;overflow-x:auto}.plan-b h3{font-size:12px;color:var(--acc2);letter-spacing:.12em;margin:14px 0 6px}
+.plan-b table{border-collapse:collapse;font-size:13px;width:100%}.plan-b td,.plan-b th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+.plan-b a{color:var(--acc)}
+.task{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}.task:first-child{border-top:0}
+.task .dot{width:8px;height:8px;border-radius:50%;margin-top:7px;flex:none;background:var(--acc)}
+.task .dot.hi{background:#fb923c;box-shadow:0 0 10px #fb923c}.task .dot.od{background:#f43f5e;box-shadow:0 0 10px #f43f5e}
+.task .t{font-size:15px;line-height:1.3}.task .s{font-size:12px;color:var(--mut);margin-top:3px}
+#tx{max-height:300px;overflow:auto;font-size:15px}#tx p{margin:7px 0;line-height:1.4}#tx .u{color:#fcd9b6}#tx .a{color:#cfe3ff}#tx .w{color:var(--mut);font-style:normal}
+#enroll{display:none;border-color:var(--acc)}
+#enroll .passage{font-size:17px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+.bar{height:8px;background:rgba(255,255,255,.08);border-radius:6px;overflow:hidden;margin:8px 0 4px}.bar>div{height:100%;width:0;background:var(--acc)}
+.btn{border:0;border-radius:12px;background:var(--acc);color:#04050a;font-weight:600;padding:11px 16px;font-size:14px;cursor:pointer;margin:4px 6px 4px 0}.btn.alt{background:rgba(255,255,255,.08);color:var(--txt)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.foot{text-align:center;font-size:12px;color:var(--mut);margin:14px 0}.foot a{color:var(--acc)}
+.brow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:#fbbf24;border:1px solid rgba(251,191,36,.35);background:rgba(60,40,0,.4);border-radius:12px;padding:6px 10px;margin:0 0 8px}.brow button{border:0;border-radius:10px;background:#f59e0b;color:#111;padding:8px 12px;font-size:14px;white-space:nowrap;cursor:pointer}
+/* compact talk bar */
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:linear-gradient(to top,rgba(4,5,10,.96) 55%,rgba(4,5,10,0))}
+#dockin{max-width:680px;margin:0 auto;display:flex;gap:8px;align-items:center;background:rgba(18,22,36,.85);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:999px;padding:6px}
+#talk{flex:none;display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:0 16px 0 6px;height:48px;font-size:15px;font-weight:700;cursor:pointer;color:#04050a;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 0 22px hsl(var(--h) 90% 55% / .55)}
+#talk .ic{width:36px;height:36px;border-radius:50%;background:rgba(4,5,10,.85);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px}
+#talk.on{background:linear-gradient(135deg,#f43f5e,#fb923c);box-shadow:0 0 22px rgba(244,63,94,.6)}
+#msg{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--txt);font-size:16px;padding:8px 4px}
+#msg::placeholder{color:#6b7690}
+#send{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--txt);font-size:18px;cursor:pointer}
+#mute{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:17px;cursor:pointer;display:none}
+#mute.show{display:block}#mute.off{background:rgba(244,63,94,.35)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.brow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:#b45309;border:1px solid #f3d9b5;border-radius:12px;padding:6px 10px;margin:0 0 8px}.brow button{border:0;border-radius:10px;background:#b45309;color:#fff;padding:8px 12px;font-size:14px;white-space:nowrap;cursor:pointer}
 </style>
 </head>
 <body>
+<canvas id="fx"></canvas>
 <main>
-<header><b>JARVIS</b><a href="https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis">Dashboard</a></header>
+<header>
+ <div class="brand">JARVIS<small>DR. LEMUS-RANGEL · COMMAND</small></div>
+ <div class="hdr-r"><span id="clock"></span><br><a href="https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis">Full dashboard ↗</a></div>
+</header>
 
-<div class="box" id="enroll"><h3>ONE-TIME: TEACH JARVIS YOUR VOICE</h3>
- <div class="q">So JARVIS listens only to you. Tap Record and read the text out loud in your normal voice (three short passages, about 40 seconds).</div>
+<div id="hero" title="Tap for a new look"><div id="theme"></div></div>
+<div id="stat">Loading the voice filter…</div>
+<div id="vf">🔒 <span id="vft">Voice filter: loading</span><span class="m"><div id="vfm"></div></span></div>
+<div class="chips" id="chips"></div>
+
+<div class="card" id="enroll"><h3>ONE-TIME: TEACH JARVIS YOUR VOICE</h3>
+ <div class="note">So JARVIS listens only to you. Tap Record and read the text out loud in your normal voice.</div>
  <div class="passage" id="passage"></div>
- <div class="bar"><div id="enrollBar"></div></div><div class="q"><span id="enrollMsg">Passage 1 of 3</span> <span id="enrollSec"></span></div>
+ <div class="bar"><div id="enrollBar"></div></div><div class="note"><span id="enrollMsg">Passage 1 of 3</span> <span id="enrollSec"></span></div>
  <button class="btn" id="recBtn">Record</button>
 </div>
 
-<div id="orbw"><div id="orb"></div>
- <div id="ctr">
-  <button id="talk" aria-label="Talk to JARVIS"><span class="ic">🎙</span><span id="talkt">Talk to JARVIS</span></button>
-  <button id="mute" aria-label="Mute microphone">🔇</button>
- </div>
-</div>
-<div id="stat">Loading the voice filter…</div>
-<div id="vf">🔒 <span id="vft">Voice filter: loading</span><span class="m"><div id="vfm"></div></span></div>
-
-<form id="typebox"><input id="msg" placeholder="Or type to JARVIS" autocomplete="off"><button>Send</button></form>
-
-<div class="box" id="lkbox"><h3>LINKS, RECOMMENDATIONS &amp; OPTIONS</h3>
- <div id="lk"><p class="q">Anything JARVIS tells you about (forms, emails, pages, choices) appears here, ready to tap.</p></div>
+<div class="card" id="lkbox"><h3><span>FROM JARVIS<span class="badge" id="pend" style="display:none"></span></span><button id="clearOld">Clear handled</button></h3>
+ <div id="lk"><p class="note">Decisions, links and forms JARVIS gives you appear here. Approve or Not now goes straight back to JARVIS.</p></div>
 </div>
 
-<div class="box"><h3>CONVERSATION</h3><div id="tx"><p class="q">Your words and JARVIS's answers appear here.</p></div></div>
+<div class="card" id="today"><h3><span>TODAY</span><span id="planAt" class="note" style="margin:0;letter-spacing:0"></span></h3><div id="planBox"><p class="note">Loading your day…</p></div></div>
 
-<details class="box"><summary>VOICE FILTER SETTINGS</summary>
- <p class="q">The voice filter is always on: speech that does not match your voiceprint is replaced with silence on your phone before JARVIS hears it.</p>
- <p class="q">Strictness (higher blocks more voices but may miss you when you are hoarse or far from the phone)</p>
- <input type="range" id="strict" min="0.30" max="0.70" step="0.01"><div class="q" id="strictVal"></div>
+<div class="card"><h3><span>OPEN TASKS</span><a href="https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis?tasks=open">All tasks ↗</a></h3><div id="tasks"><p class="note">Loading…</p></div></div>
+
+<details class="card" id="convo"><summary style="font-size:11px;letter-spacing:.2em;font-weight:700">CONVERSATION <span id="txn" class="note" style="letter-spacing:0"></span></summary><div id="tx" style="margin-top:10px"><p class="note">Your words and JARVIS's answers appear here and stay after the call.</p></div></details>
+
+<details class="card"><summary style="font-size:11px;letter-spacing:.2em;font-weight:700">VOICE FILTER SETTINGS</summary>
+ <p class="note">The voice filter is always on: speech that does not match your voiceprint is replaced with silence on your phone before JARVIS hears it.</p>
+ <p class="note">Strictness (higher blocks more voices but may miss you when you are hoarse or far from the phone)</p>
+ <input type="range" id="strict" min="0.30" max="0.70" step="0.01"><div class="note" id="strictVal"></div>
  <button class="btn alt" id="testBtn">Check my voice (no call)</button><button class="btn alt" id="addBtn">Improve my voiceprint</button>
- <p class="q" id="vpInfo"></p>
+ <p class="note" id="vpInfo"></p>
 </details>
 
-<p class="foot">Trouble with the microphone? <a href="tel:+16615183246">Call JARVIS instead: (661) 518-3246</a> — links are texted to you.</p>
+<p class="foot">Trouble with the microphone? <a href="tel:+16615183246">Call JARVIS: (661) 518-3246</a> · links are texted to you.</p>
 </main>
+
+<div id="dock"><form id="dockin">
+ <button type="button" id="talk" aria-label="Talk to JARVIS"><span class="ic">🎙</span><span id="talkt">Talk</span></button>
+ <input id="msg" placeholder="Type to JARVIS" autocomplete="off" enterkeyhint="send">
+ <button type="button" id="mute" aria-label="Mute microphone">🔇</button>
+ <button id="send" aria-label="Send">➤</button>
+</form></div>
+
+<script>
+// ================= GENERATIVE ORB: new style + palette on every load (tap the orb to shuffle) =================
+(function(){
+const cv=document.getElementById('fx'),cx=cv.getContext('2d'),hero=document.getElementById('hero');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const STYLES=['Nebula Core','Neural Lattice','Arc Reactor','Aurora Flow','Quantum Orbits','Liquid Plasma','Hyperspace Tunnel','Crystal Geodesic'];
+let W=0,H=0,DPR=1,style=0,h1=200,h2=280,seed=1,parts=[],stars=[],t0=performance.now();
+const J=window.JFX={level:0,mode:'idle',target:0};
+function rnd(){seed=(seed*16807)%2147483647;return (seed-1)/2147483646;}
+function pick(force){
+  let last=-1;try{last=+localStorage.getItem('jfx_last');}catch(e){}
+  const q=new URLSearchParams(location.search).get('style');
+  if(force==null&&q!=null&&!isNaN(+q))style=(+q)%STYLES.length;
+  else{do{style=Math.floor(Math.random()*STYLES.length);}while(style===last&&STYLES.length>1);}
+  try{localStorage.setItem('jfx_last',style);}catch(e){}
+  h1=Math.floor(Math.random()*360);h2=(h1+90+Math.floor(Math.random()*150))%360;seed=1+Math.floor(Math.random()*1e9);
+  document.documentElement.style.setProperty('--h',h1);document.documentElement.style.setProperty('--h2',h2);
+  document.querySelector('meta[name=theme-color]').content='#04050a';
+  document.getElementById('theme').textContent=STYLES[style]+' · tap to change';
+  build();
+}
+function build(){
+  parts=[];const n=style===0?900:style===1?70:style===3?420:style===7?0:style===6?260:0;
+  for(let i=0;i<n;i++)parts.push({a:rnd()*Math.PI*2,b:Math.acos(2*rnd()-1),r:rnd(),s:rnd(),x:rnd()*W,y:rnd()*H,z:rnd(),life:rnd()*200});
+  stars=[];for(let i=0;i<Math.round(W*H/9000);i++)stars.push({x:rnd()*W,y:rnd()*H,z:rnd(),tw:rnd()*6});
+  cx.fillStyle='#04050a';cx.fillRect(0,0,W,H);
+}
+function size(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);build();}
+const C=(h,s,l,a)=>'hsla('+h+','+s+'%,'+l+'%,'+a+')';
+let GK=1;function glow(x,y,r,h,a){a*=GK;const g=cx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,C(h,100,70,a));g.addColorStop(.4,C(h,100,55,a*.35));g.addColorStop(1,C(h,100,50,0));cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill();}
+function noise(x,y,t){return Math.sin(x*1.7+t)*Math.cos(y*1.3-t*.7)+Math.sin((x+y)*.9+t*1.3)*.5;}
+function frame(now){
+  const t=(now-t0)/1000;J.level+=(J.target-J.level)*.18;J.target*=.9;
+  const L=J.level,act=J.mode==='talk'?1:J.mode==='listen'?.55:.25;
+  const rect=hero.getBoundingClientRect();const ox=rect.left+rect.width/2,oy=rect.top+rect.height/2-8;const R=Math.min(rect.width,rect.height)*.34*(1+L*.18);
+  const trails=style===3||style===4;GK=trails?.16:1;
+  cx.globalCompositeOperation='source-over';cx.fillStyle=trails?'rgba(4,5,10,0.14)':'#04050a';cx.fillRect(0,0,W,H);
+  // ambient nebula + stars
+  cx.globalCompositeOperation='lighter';
+  glow(W*.15+Math.sin(t*.07)*40,H*.75,Math.max(W,H)*.45,h2,.07);glow(W*.9,H*.25+Math.cos(t*.05)*50,Math.max(W,H)*.4,h1,.06);
+  for(const s of stars){const a=.25+.35*Math.sin(t*1.5+s.tw);cx.fillStyle=C(h1,60,85,a*s.z);const y=(s.y+t*6*s.z)%H;cx.fillRect(s.x,y,1.2*s.z+.3,1.2*s.z+.3);}
+  if(oy>-R*3&&oy<H+R*3){
+  glow(ox,oy,R*2.4,h1,.16+.25*L);
+  if(style===0){ // Nebula Core: rotating 3D particle sphere breathing with voice
+    const ry=t*.35,rx=Math.sin(t*.2)*.5;
+    for(const p of parts){let th=p.a+ry,ph=p.b;const disp=1+.12*noise(p.a*2,p.b*2,t*1.2)*(1+L*3)+p.r*.05;
+      let x=Math.sin(ph)*Math.cos(th),y=Math.cos(ph),z=Math.sin(ph)*Math.sin(th);const y2=y*Math.cos(rx)-z*Math.sin(rx),z2=y*Math.sin(rx)+z*Math.cos(rx);
+      const pz=(z2+2)/3;const sx=ox+x*R*disp,sy=oy+y2*R*disp;cx.fillStyle=C(p.s<.5?h1:h2,95,55+pz*25,.25+pz*.7);const sz=.6+pz*1.8;cx.fillRect(sx,sy,sz,sz);}
+    glow(ox,oy,R*.55,h2,.5+L*.5);
+  }else if(style===1){ // Neural Lattice: nodes orbiting, synapses firing
+    const pts=parts.map((p,i)=>{const th=p.a+t*(.15+p.s*.2),ph=p.b+Math.sin(t*.3+i)*.2;const rr=R*(.75+p.r*.45)*(1+L*.15);const z=Math.sin(ph)*Math.sin(th);return{x:ox+Math.sin(ph)*Math.cos(th)*rr,y:oy+Math.cos(ph)*rr*.92,z};});
+    cx.lineWidth=1;for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const dx=pts[i].x-pts[j].x,dy=pts[i].y-pts[j].y,d=dx*dx+dy*dy,m=(R*.55)**2;if(d<m){const a=(1-d/m)*.5*(.6+act);cx.strokeStyle=C((i%3)?h1:h2,90,60,a);cx.beginPath();cx.moveTo(pts[i].x,pts[i].y);cx.lineTo(pts[j].x,pts[j].y);cx.stroke();
+      const f=(t*(.6+L*2)+i*.13+j*.07)%1;if((i*7+j)%11===0){cx.fillStyle=C(h2,100,75,.9);cx.fillRect(pts[i].x+(pts[j].x-pts[i].x)*f-1,pts[i].y+(pts[j].y-pts[i].y)*f-1,2.4,2.4);}}}
+    for(const p of pts){glow(p.x,p.y,4+p.z*4+L*6,h1,.6);}
+    glow(ox,oy,R*.4,h2,.45+L*.6);
+  }else if(style===2){ // Arc Reactor HUD
+    cx.lineCap='round';const rings=[[1.18,.25,60,2],[1.02,-.4,24,4],[.86,.7,90,1.5],[.7,-.9,12,6],[.54,1.3,36,2.5]];
+    rings.forEach(([rf,sp,seg,lw],k)=>{const rr=R*rf*(1+L*.08*(k%2?1:-1));cx.lineWidth=lw;for(let i=0;i<seg;i++){if((i*7+k)%5===0)continue;const a0=t*sp*(1+L)+i*Math.PI*2/seg,a1=a0+Math.PI*2/seg*.62;cx.strokeStyle=C(k%2?h2:h1,95,60,.35+.4*act);cx.beginPath();cx.arc(ox,oy,rr,a0,a1);cx.stroke();}});
+    cx.lineWidth=1;for(let i=0;i<120;i++){const a=i*Math.PI/60+t*.05,l=i%10?4:10;cx.strokeStyle=C(h1,80,70,.35);cx.beginPath();cx.moveTo(ox+Math.cos(a)*R*1.32,oy+Math.sin(a)*R*1.32);cx.lineTo(ox+Math.cos(a)*(R*1.32+l),oy+Math.sin(a)*(R*1.32+l));cx.stroke();}
+    const sw=t*1.2;const g=cx.createConicGradient?cx.createConicGradient(sw,ox,oy):null;if(g){g.addColorStop(0,C(h1,100,60,.35));g.addColorStop(.12,C(h1,100,60,0));g.addColorStop(1,C(h1,100,60,0));cx.fillStyle=g;cx.beginPath();cx.arc(ox,oy,R*1.25,0,7);cx.fill();}
+    glow(ox,oy,R*.5*(1+L*.6),h1,.9);glow(ox,oy,R*.22,h2,.9);
+  }else if(style===3){ // Aurora Flow: flow-field trails swirling into the core
+    cx.lineWidth=1.2;for(const p of parts){const dx=p.x-ox,dy=p.y-oy,d=Math.hypot(dx,dy)+1;const ang=Math.atan2(dy,dx)+Math.PI/2+.35+noise(p.x*.004,p.y*.004,t*.3)*.6;const sp=1.4+2.5*act+L*6;
+      const nx=p.x+Math.cos(ang)*sp-dx/d*(d>R*1.6?.9:-.2),ny=p.y+Math.sin(ang)*sp-dy/d*(d>R*1.6?.9:-.2);
+      cx.strokeStyle=C((p.s*80+h1+(d/R)*30)%360,90,55,.32);cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(nx,ny);cx.stroke();p.x=nx;p.y=ny;p.life--;
+      if(p.life<0||d<R*.35||nx<-50||nx>W+50||ny<-50||ny>H+50){const a=rnd()*7,rr=R*(1.2+rnd()*2.5);p.x=ox+Math.cos(a)*rr;p.y=oy+Math.sin(a)*rr;p.life=80+rnd()*200;}}
+    glow(ox,oy,R*.6*(1+L*.5),h2,.55);
+  }else if(style===4){ // Quantum Orbits: tilted electron orbits with comet tails
+    const n=7;for(let k=0;k<n;k++){const tilt=k*Math.PI/n+t*.05,ecc=.32+.1*Math.sin(k);const rr=R*(1.05+k*.03);
+      cx.strokeStyle=C(k%2?h1:h2,90,62,.18+.2*act);cx.lineWidth=1;cx.beginPath();cx.ellipse(ox,oy,rr,rr*ecc,tilt,0,7);cx.stroke();
+      for(let e=0;e<14;e++){const a=t*(1+k*.17)*(1+L*1.5)-e*.06+k;const x=Math.cos(a)*rr,y=Math.sin(a)*rr*ecc;const X=ox+x*Math.cos(tilt)-y*Math.sin(tilt),Y=oy+x*Math.sin(tilt)+y*Math.cos(tilt);glow(X,Y,(7-e*.45)*(1+L),k%2?h1:h2,.9*(1-e/14));}}
+    glow(ox,oy,R*.45*(1+L*.6),h1,.85);
+  }else if(style===5){ // Liquid Plasma: layered morphing blobs (Siri-like)
+    for(let k=0;k<5;k++){cx.beginPath();const hh=[h1,h2,(h1+40)%360,(h2+40)%360,h1][k];
+      for(let i=0;i<=120;i++){const a=i/120*Math.PI*2;const r=R*(.78+.1*Math.sin(a*3+t*(1.1+k*.3)+k)+.07*Math.sin(a*5-t*(.9+k*.2))+L*.25*Math.sin(a*7+t*4+k));const x=ox+Math.cos(a)*r,y=oy+Math.sin(a)*r;i?cx.lineTo(x,y):cx.moveTo(x,y);}
+      const g=cx.createRadialGradient(ox,oy,R*.1,ox,oy,R*1.1);g.addColorStop(0,C(hh,100,65,.32));g.addColorStop(1,C(hh,100,45,0));cx.fillStyle=g;cx.fill();cx.strokeStyle=C(hh,100,70,.35);cx.lineWidth=1.5;cx.stroke();}
+    glow(ox,oy,R*.35,h1,.6+L*.5);
+  }else if(style===6){ // Hyperspace Tunnel: streaks flying out of the core
+    for(const p of parts){p.z-=.004*(1+act*2+L*8);if(p.z<=.12){p.z=1;p.a=rnd()*7;}const d=R*.25/p.z,d2=R*.25/(p.z+.03);const x1=ox+Math.cos(p.a)*d,y1=oy+Math.sin(p.a)*d,x2=ox+Math.cos(p.a)*d2,y2=oy+Math.sin(p.a)*d2;
+      cx.strokeStyle=C(p.s<.5?h1:h2,95,65,Math.min(1,(1-p.z)*1.4));cx.lineWidth=(1-p.z)*2.5+.3;cx.beginPath();cx.moveTo(x2,y2);cx.lineTo(x1,y1);cx.stroke();}
+    for(let k=0;k<4;k++){const rr=R*(.3+((t*.25+k/4)%1)*1.3);cx.strokeStyle=C(h1,90,65,.5*(1-rr/(R*1.6)));cx.lineWidth=1.5;cx.beginPath();cx.arc(ox,oy,rr,0,7);cx.stroke();}
+    glow(ox,oy,R*.5*(1+L*.7),h2,.9);
+  }else{ // Crystal Geodesic: rotating wireframe icosahedron, subdivided
+    const ph=(1+Math.sqrt(5))/2;const V=[[-1,ph,0],[1,ph,0],[-1,-ph,0],[1,-ph,0],[0,-1,ph],[0,1,ph],[0,-1,-ph],[0,1,-ph],[ph,0,-1],[ph,0,1],[-ph,0,-1],[-ph,0,1]];
+    const F=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
+    const ay=t*.4,ax=t*.23;const pr=v=>{let[x,y,z]=v;const l=Math.hypot(x,y,z);x/=l;y/=l;z/=l;let x1=x*Math.cos(ay)+z*Math.sin(ay),z1=-x*Math.sin(ay)+z*Math.cos(ay);let y1=y*Math.cos(ax)-z1*Math.sin(ax),z2=y*Math.sin(ax)+z1*Math.cos(ax);const k=R*(1+L*.2);return[ox+x1*k,oy+y1*k,z2];};
+    const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];
+    for(const f of F){const a=V[f[0]],b=V[f[1]],c=V[f[2]],ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);
+      for(const tri of [[a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]]){const P=tri.map(pr);const z=(P[0][2]+P[1][2]+P[2][2])/3;cx.strokeStyle=C(z>0?h1:h2,95,62,.15+(z+1)*.25);cx.lineWidth=z>0?1.4:.7;cx.beginPath();cx.moveTo(P[0][0],P[0][1]);cx.lineTo(P[1][0],P[1][1]);cx.lineTo(P[2][0],P[2][1]);cx.closePath();cx.stroke();
+        if(z>.55){cx.fillStyle=C(h1,100,60,.05+L*.15);cx.fill();}}}
+    glow(ox,oy,R*.45*(1+L*.7),h2,.75);
+  }}
+  cx.globalCompositeOperation='source-over';
+  if(!RM)requestAnimationFrame(frame);
+}
+addEventListener('resize',size);hero.addEventListener('click',()=>{pick(true);if(RM)requestAnimationFrame(frame);});
+size();pick();requestAnimationFrame(frame);
+})();
+</script>
 
 <script type="module">
 import { createVoice, CHECKIN_PASSAGES, SR, FRAME } from 'https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis-voice.js?v=31';
-// ===== JARVIS talk page with the always-on voice filter (only Dr. Lemus-Rangel's voice reaches JARVIS) =====
 const AGENT='agent_2501m918ks56f2ms2w24rz0605zk';
 const qsKey=new URLSearchParams(location.search).get('k')||'';
 let KEY=qsKey;try{if(qsKey)localStorage.setItem('jarvis_k',qsKey);else KEY=localStorage.getItem('jarvis_k')||'';}catch(e){}
 const VP_URL='https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis-voiceprint';
-const VERSION='talk-v3';
-const PASSAGES=['JARVIS, this is Doctor Lemus-Rangel. I am recording my voice so that you listen only to me, even in a busy cafe, a park or a hospital hallway.','Remind me tomorrow morning to call the IPA in Bakersfield, check on the referral network, and block two hours on Friday afternoon for charting and follow-up notes.','Do I have any reminders from my conversations? Read me the most important ones first, then help me turn the simple ones into tasks, a YouTube video or an Instagram post.'];
+const DASH='https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis';
+const VERSION='talk-v4';
 const $=id=>document.getElementById(id);
+const JFX=window.JFX||{};
 const stat=s=>{$('stat').textContent=s;};
-const diag=(event,extra)=>{if(!KEY)return;try{fetch(VP_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k:KEY,action:'log',data:Object.assign({event,version:VERSION,ua:navigator.userAgent.slice(0,160)},extra||{})})}).catch(()=>{});}catch(e){}};
+const api=async(action,extra)=>{const r=await fetch(VP_URL,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(Object.assign({k:KEY,action},extra||{}))});if(!r.ok)throw new Error('HTTP '+r.status);return r.json();};
+const diag=(event,extra)=>{if(!KEY)return;api('log',{data:Object.assign({event,version:VERSION,ua:navigator.userAgent.slice(0,160)},extra||{})}).catch(()=>{});};
 window.addEventListener('error',e=>diag('page_error',{msg:String(e.message||e.error||'').slice(0,300)}));
 window.addEventListener('unhandledrejection',e=>diag('promise_error',{msg:String((e.reason&&e.reason.message)||e.reason||'').slice(0,300)}));
-
-// ---------- links box + conversation (same as before) ----------
-let items=[];try{items=JSON.parse(localStorage.getItem('jarvisLinks')||'[]');}catch(e){items=[];}
-items.forEach(x=>x.fresh=false); // NEW only marks links that arrived during this visit
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function lineHtml(l){
-  const m=l.match(/^\[([^\]]+)\]\((https?:[^)\s]+)\)\s*(.*)$/);
-  if(m)return '<a class="lb" target="_blank" rel="noopener" href="'+esc(m[2])+'">'+esc(m[1])+' ↗</a>'+(m[3]?'<div class="q">'+esc(m[3])+'</div>':'');
-  const u=l.match(/https?:\/\/\S+/);
-  if(u){const lab=l.replace(u[0],'').replace(/[:\-–]\s*$/,'').trim()||'Open link';return '<a class="lb" target="_blank" rel="noopener" href="'+esc(u[0].replace(/[).,]+$/,''))+'">'+esc(lab)+' ↗</a>';}
-  return '<span class="opt">'+esc(l.replace(/^Option:\s*/i,'☐ '))+'</span>';
+const TZ='America/Los_Angeles';
+function whenTxt(d){d=new Date(d);if(isNaN(d))return '';const now=new Date();const dk=x=>x.toLocaleDateString('en-US',{timeZone:TZ});const tm=d.toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
+  if(dk(d)===dk(now))return 'Today '+tm;const y=new Date(now-864e5);if(dk(d)===dk(y))return 'Yesterday '+tm;return d.toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric'})+', '+tm;}
+function tick(){$('clock').textContent=new Date().toLocaleString('en-US',{timeZone:TZ,weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}tick();setInterval(tick,20000);
+
+// ---------- FROM JARVIS: decisions (Approve / Not now) and links ----------
+let items=[];try{items=JSON.parse(localStorage.getItem('jarvisLinks')||'[]');}catch(e){items=[];}
+items.forEach(x=>{x.fresh=false;if(!x.at)x.at=null;});
+let decided={};try{decided=JSON.parse(localStorage.getItem('jarvisDecided')||'{}');}catch(e){decided={};}
+const saveItems=()=>{try{localStorage.setItem('jarvisLinks',JSON.stringify(items));}catch(e){}};
+const saveDec=()=>{try{localStorage.setItem('jarvisDecided',JSON.stringify(decided));}catch(e){}};
+const hash=s=>{let h=5381;s=String(s);for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return 'o'+(h>>>0).toString(36);};
+const isSelf=u=>/drlemusrangel\.github\.io\/jarvis/i.test(u)||u.replace(/[?#].*$/,'').replace(/\/$/,'')===DASH;
+function parseLines(text){
+  return String(text||'').split(/\n+/).map(l=>l.replace(/^\s*[-*•]\s*/,'').trim()).filter(Boolean).map(l=>{
+    const m=l.match(/^\[([^\]]+)\]\((https?:[^)\s]+)\)\s*(.*)$/);
+    if(m)return{kind:'link',label:m[1],url:m[2],note:m[3]};
+    const u=l.match(/https?:\/\/\S+/);
+    if(u){const url=u[0].replace(/[).,]+$/,'');const lab=l.replace(u[0],'').replace(/[:\-–]\s*$/,'').trim()||'Open link';return{kind:'link',label:lab,url};}
+    return{kind:/^option:/i.test(l)?'opt':'note',text:l.replace(/^Option:\s*/i,'')};
+  }).filter(x=>!(x.kind==='link'&&isSelf(x.url)));
 }
 function render(){
-  if(!items.length)return;
-  $('lk').innerHTML=items.slice(0,15).map((it,i)=>{const lines=String(it.text||'').split(/\n+/).map(l=>l.replace(/^\s*[-*•]\s*/,'').trim()).filter(Boolean);
-    return '<div class="lkitem"><div class="q">'+esc(it.time)+(i===0&&it.fresh?'<span class="new">NEW</span>':'')+'</div>'+lines.map(lineHtml).join('')+'</div>';}).join('');
+  const lk=$('lk');let pending=0;
+  if(!items.length){$('pend').style.display='none';return;}
+  lk.innerHTML=items.slice(0,15).map((it,gi)=>{const lines=parseLines(it.text);if(!lines.length)return '';
+    return '<div class="grp"><div class="when">'+esc(it.at?whenTxt(it.at):(it.time||''))+(it.fresh?'<span class="new">NEW</span>':'')+'</div>'+lines.map(x=>{
+      if(x.kind==='link')return '<a class="lb" target="_blank" rel="noopener" href="'+esc(x.url)+'">'+esc(x.label)+' <span>↗</span></a>'+(x.note?'<div class="note">'+esc(x.note)+'</div>':'');
+      if(x.kind==='opt'){const id=hash(x.text),d=decided[id];
+        if(d)return '<div class="dec done'+(d.c==='no'?' nope':'')+'"><p>'+esc(x.text)+'</p><div class="res"><b>'+(d.c==='yes'?'✓ Approved':'Not now')+'</b> · sent to JARVIS '+esc(whenTxt(d.at))+(d.st?' · '+esc(d.st):'')+'</div></div>';
+        pending++;return '<div class="dec" data-id="'+id+'"><p>'+esc(x.text)+'</p><div class="row"><button class="ok" data-c="yes">Approve</button><button class="no" data-c="no">Not now</button></div></div>';}
+      return '<div class="note">'+esc(x.text)+'</div>';}).join('')+'</div>';}).join('')||'<p class="note">Nothing waiting.</p>';
+  $('pend').style.display=pending?'inline':'none';$('pend').textContent=pending+' to decide';chips();
+}
+$('lk').addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(!b)return;const box=b.closest('.dec');const id=box.dataset.id;const text=box.querySelector('p').textContent;decide(id,text,b.dataset.c);});
+$('clearOld').onclick=()=>{items=items.filter(it=>parseLines(it.text).some(x=>x.kind==='opt'&&!decided[hash(x.text)]));saveItems();if(!items.length)$('lk').innerHTML='<p class="note">Nothing waiting.</p>';render();};
+async function decide(id,text,c){
+  decided[id]={c,at:new Date().toISOString(),st:'sending'};saveDec();render();
+  const msg=c==='yes'?('Approved: '+text+' Go ahead with this now, following my normal approval rules, and tell me the result.'):('Not now: '+text+' Do not do this now. Keep it on my list only if it still matters.');
+  say('user',(c==='yes'?'✓ Approve: ':'Not now: ')+text);
+  if(ws&&ws.readyState===1){ws.send(JSON.stringify({type:'user_message',text:msg}));decided[id].st='said on the call';saveDec();render();return;}
+  const ok=await order(msg);decided[id].st=ok?'JARVIS answered':'not confirmed';if(!ok)delete decided[id];saveDec();render();
 }
 const normT=s=>String(s||'').replace(/\s+/g,' ').trim();
-function addLinks(text,sid,at){
+function addLinks(text,sid,at,initial){
   const t=String(text||'').trim();
   if(!t||/^-?\s*Nothing to do/i.test(t))return false;
   if(sid!=null&&items.some(x=>x.sid===sid))return false;
-  const ex=items.find(x=>normT(x.text)===normT(t));if(ex){if(sid!=null&&ex.sid==null){ex.sid=sid;try{localStorage.setItem('jarvisLinks',JSON.stringify(items));}catch(e){}}return false;}
+  const ex=items.find(x=>normT(x.text)===normT(t));if(ex){if(sid!=null&&ex.sid==null){ex.sid=sid;if(at)ex.at=at;saveItems();}return false;}
   items.forEach(x=>x.fresh=false);
-  const d=at?new Date(at):new Date();
-  items.unshift({time:d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),text:t,fresh:true,sid:sid==null?null:sid});
-  items=items.slice(0,30);
-  try{localStorage.setItem('jarvisLinks',JSON.stringify(items));}catch(e){}
-  render();$('lkbox').scrollIntoView({behavior:'smooth',block:'nearest'});return true;
+  items.unshift({at:at||new Date().toISOString(),text:t,fresh:!initial,sid:sid==null?null:sid});
+  items.sort((a,b)=>new Date(b.at||0)-new Date(a.at||0));items=items.slice(0,30);saveItems();render();
+  if(!initial)$('lkbox').scrollIntoView({behavior:'smooth',block:'nearest'});return true;
 }
-// Pull the links JARVIS saved for this call from the server, so the box refreshes even if the voice model forgets to push them.
 let convId=null,linkTimer=null;
-async function pullLinks(conv){if(!KEY)return;try{const r=await fetch(VP_URL,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({k:KEY,action:'links',conv:conv||''})});if(!r.ok)return;const j=await r.json();const list=(j&&j.items)||[];for(let i=list.length-1;i>=0;i--)addLinks(list[i].panel,list[i].id,list[i].at);}catch(e){}}
+async function pullLinks(conv,initial){if(!KEY)return;try{const j=await api('links',{conv:conv||''});const list=(j&&j.items)||[];for(let i=list.length-1;i>=0;i--)addLinks(list[i].panel,list[i].id,list[i].at,initial);}catch(e){}}
 function linkPolling(on){clearInterval(linkTimer);linkTimer=null;if(on)linkTimer=setInterval(()=>pullLinks(convId),4000);}
-function say(src,msg){const tx=$('tx');if(tx.dataset.s!=='1'){tx.innerHTML='';tx.dataset.s='1';}const p=document.createElement('p');p.className=src==='user'?'u':'a';p.textContent=(src==='user'?'You: ':'JARVIS: ')+msg;tx.appendChild(p);tx.scrollTop=tx.scrollHeight;}
-render();pullLinks('');
 
+// ---------- conversation (kept between visits) ----------
+let txLog=[];try{txLog=JSON.parse(localStorage.getItem('jarvisTx')||'[]');}catch(e){txLog=[];}
+function drawTx(){const tx=$('tx');if(!txLog.length)return;tx.innerHTML=txLog.map(m=>'<p class="'+m.c+'">'+(m.c==='u'?'<b>You</b> ':m.c==='a'?'<b>JARVIS</b> ':'')+esc(m.t)+'</p>').join('');tx.scrollTop=tx.scrollHeight;$('txn').textContent='· '+txLog.filter(m=>m.c!=='w').length+' messages';}
+function say(src,msg){txLog.push({c:src==='user'?'u':src==='wait'?'w':'a',t:String(msg),at:Date.now()});txLog=txLog.slice(-60);try{localStorage.setItem('jarvisTx',JSON.stringify(txLog));}catch(e){}drawTx();}
+drawTx();
+
+// ---------- text orders (no call needed) ----------
+async function order(text){
+  if(!KEY){stat('Open this page once from your JARVIS dashboard to connect it.');return false;}
+  $('convo').open=true;stat('JARVIS is working on it…');JFX.mode='talk';
+  try{const s=await api('order',{text});if(!s.job)throw new Error('not accepted');
+    let secs=0;for(let i=0;i<12;i++){const r=await api('wait',{job:s.job});if(r.status==='done'||r.status==='error'){say('ai',r.output||'(no answer)');const opts=String(r.output||'').split('\n').filter(l=>/^\s*[-*•]?\s*(Option:|\[[^\]]+\]\(https?:)/i.test(l));if(opts.length)addLinks(opts.join('\n'),null,null,false);stat('Ready. Tap Talk or type.');JFX.mode='idle';return r.status==='done';}
+      secs=r.secs||secs;stat('JARVIS is working… '+(secs?secs+' s':''));}
+    say('wait','JARVIS is still working on this. The answer will appear in the full dashboard chat.');stat('Still working. Check the full dashboard.');JFX.mode='idle';return true;
+  }catch(e){diag('order_failed',{msg:String(e&&e.message||e)});stat('Could not reach JARVIS. Try again.');JFX.mode='idle';return false;}
+}
+
+// ---------- TODAY + TASKS ----------
+function cleanHtml(h){const d=new DOMParser().parseFromString('<div>'+h+'</div>','text/html');d.querySelectorAll('script,style,iframe,object,embed,form,input,button').forEach(n=>n.remove());
+  d.querySelectorAll('*').forEach(n=>{[...n.attributes].forEach(a=>{if(/^on/i.test(a.name)||(/^(href|src)$/i.test(a.name)&&/^\s*javascript:/i.test(a.value)))n.removeAttribute(a.name);});if(n.tagName==='A'){n.target='_blank';n.rel='noopener';}});return d.body.firstChild.innerHTML;}
+let board=null;
+function chips(){const c=$('chips');if(!board&&!items.length){c.innerHTML='';return;}const s=(board&&board.snapshot)||{};const pend=+($('pend').style.display!=='none'?parseInt($('pend').textContent):0)||0;
+  c.innerHTML=(pend?'<a class="chip" href="#lkbox"><b>'+pend+'</b> to decide</a>':'')+(s.tasks_open!=null?'<a class="chip" href="#tasks"><b>'+s.tasks_open+'</b> open tasks</a>':'')+(s.tasks_overdue?'<a class="chip warn" href="#tasks"><b>'+s.tasks_overdue+'</b> overdue</a>':'');}
+async function loadBoard(){if(!KEY){$('planBox').innerHTML='<p class="note">Open this page from your JARVIS dashboard once to connect it.</p>';$('tasks').innerHTML='';return;}
+  try{board=await api('board');}catch(e){$('planBox').innerHTML='<p class="note">Could not load your day right now.</p>';return;}
+  const p=board.plan;
+  if(p){$('planAt').textContent=p.at?'plan from '+whenTxt(p.at):'';$('planBox').innerHTML='<p class="plan-h">'+esc(p.headline||'')+'</p>'+(p.html?'<details><summary>Show the full plan ▾</summary><div class="plan-b">'+cleanHtml(p.html)+'</div></details>':'');}
+  else $('planBox').innerHTML='<p class="note">No plan yet today. Ask JARVIS to plan your day.</p>';
+  const today=new Date().toLocaleDateString('en-CA',{timeZone:TZ});
+  const ts=board.tasks||[];$('tasks').innerHTML=ts.length?ts.slice(0,8).map(t=>{const od=t.due&&t.due<today;const hi=/high|urgent/i.test(t.priority);
+    const md=x=>{const p=String(x).split('-');return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]+' '+(+p[2]);};const due=t.due?(od?'Overdue since '+md(t.due):t.due===today?'Due today':'Due '+md(t.due)):'';
+    return '<div class="task"><span class="dot'+(od?' od':hi?' hi':'')+'"></span><div><div class="t">'+(t.id!=null?'<span class="note" style="margin-right:6px">#'+esc(t.id)+'</span>':'')+esc(t.title)+'</div><div class="s">'+[due,t.project,t.status&&t.status!=='open'?t.status.replace('_',' '):'',t.priority].filter(Boolean).map(esc).join(' · ')+'</div></div></div>';}).join(''):'<p class="note">No open tasks.</p>';
+  chips();}
+render();pullLinks('',true);loadBoard();
 
 // ---------- shared voice engine (same one the Talk window uses; keeps learning your voice) ----------
-let ws=null,gate=null,live=false,testing=false,enrolling=false,muted=false,lock=null,playHead=0,sources=[],lastInterrupt=0,sendBuf=[],sendLen=0,pendingText=[],statTimer=null,askRepeat=false,enrollMode='enroll';
-function vfShow(txt,pct,blocked){$('vft').textContent=txt;if(pct!=null)$('vfm').style.width=Math.max(0,Math.min(100,pct))+'%';$('vfm').style.background=blocked?'#d97706':'#2aa27f';$('vf').classList.toggle('blocked',!!blocked);}
+let ws=null,gate=null,live=false,testing=false,enrolling=false,muted=false,lock=null,playHead=0,sources=[],lastInterrupt=0,sendBuf=[],sendLen=0,pendingText=[],statTimer=null,askRepeat=false,enrollMode='enroll',analyser=null,anaBuf=null,anaTimer=null;
+function vfShow(txt,pct,blocked){$('vft').textContent=txt;if(pct!=null)$('vfm').style.width=Math.max(0,Math.min(100,pct))+'%';$('vfm').style.background=blocked?'#f59e0b':'';$('vf').classList.toggle('blocked',!!blocked);}
 function niceSetting(s){if(!s)return 'this setting';const p=s.split('/');return p[0]+', '+(p[1]==='built-in'?'built-in mic':p[1]+' mic')+', '+p[2]+' room';}
 function showSettings(){const VP=V.VP;if(!VP)return;$('strict').value=VP.threshold;$('strictVal').textContent='Current: '+Number(VP.threshold).toFixed(2)+' (JARVIS adjusts this as it learns)';$('vpInfo').textContent='Voiceprint: '+(VP.slices||VP.embs.length)+' samples, updated '+String(VP.updated||'').slice(0,10)+'. It keeps learning from your calls and check-ins. Only voice fingerprints are saved, never recordings.'+(V.learned?' Learned '+V.learned+' new this visit.':'');}
 const V=createVoice({key:KEY,source:'private-voice',
   onStatus:s=>stat(s),
-  onReady:v=>{if(!KEY){stat('Open this page once from your JARVIS dashboard (Talk to JARVIS button) to switch on your voice filter.');vfShow('Voice filter: needs your key',0,true);return;}
-    if(!v.VP){showEnroll('enroll');stat('First, teach JARVIS your voice (one time). See the box above.');vfShow('Voice filter: needs your voice once',0,true);return;}
-    showSettings();vfShow('Voice filter ON. Listens only to you',0,false);stat('Tap Talk to JARVIS.');},
+  onReady:v=>{if(!KEY){stat('Open this page once from your JARVIS dashboard to switch on your voice filter.');vfShow('Voice filter: needs your key',0,true);return;}
+    if(!v.VP){showEnroll('enroll');stat('First, teach JARVIS your voice (one time). See the box below.');vfShow('Voice filter: needs your voice once',0,true);return;}
+    showSettings();vfShow('Voice filter ON · listens only to you',0,false);stat('Ready. Tap Talk or type.');},
   onSetting:(v,s)=>{if(v.VP&&v.needsCheckin(s)&&!enrolling)showEnroll('checkin',s);},
   onLearn:()=>showSettings()});
 window.__jv=V;
 function showEnroll(mode,s){enrollMode=mode;$('enroll').style.display='block';
   $('enroll').querySelector('h3').textContent=mode==='enroll'?'ONE-TIME: TEACH JARVIS YOUR VOICE':'NEW SETTING: 30-SECOND CHECK-IN';
-  $('enroll').querySelector('.q').textContent=mode==='enroll'?'So JARVIS listens only to you. Tap Record and read the text out loud in your normal voice (three short passages, about 30 seconds).':'JARVIS noticed a new setting ('+niceSetting(s||V.setting)+'). Read one short passage here so it hears you clearly in this setting.'+(live?' You can do it after this call.':'');
+  $('enroll').querySelector('.note').textContent=mode==='enroll'?'So JARVIS listens only to you. Tap Record and read the text out loud in your normal voice (three short passages, about 30 seconds).':'JARVIS noticed a new setting ('+niceSetting(s||V.setting)+'). Read one short passage here so it hears you clearly in this setting.'+(live?' You can do it after this call.':'');
   $('passage').textContent=CHECKIN_PASSAGES[Math.floor(Math.random()*CHECKIN_PASSAGES.length)];$('enrollMsg').textContent=mode==='enroll'?'Passage 1 of 3':'';$('enrollSec').textContent='';$('enrollBar').style.width='0';$('recBtn').textContent='Record';}
 $('recBtn').onclick=async()=>{if(enrolling||!V.engineOk)return;if(live){stat('End the call first, then tap Record.');return;}enrolling=true;
   try{if(await V.micStart()===false)throw new Error('mic');}catch(e){enrolling=false;V.diag('mic_failed',{msg:String(e&&e.message||e)});stat('I could not open the microphone. Tap the icon left of the web address, then Permissions, Microphone, Allow, and tap Record again.');return;}
@@ -169,37 +354,40 @@ $('recBtn').onclick=async()=>{if(enrolling||!V.engineOk)return;if(live){stat('En
     const r=await V.checkin((p,sp)=>{$('enrollBar').style.width=Math.round(p*100)+'%';$('enrollSec').textContent=sp?'Hearing you':'Waiting for your voice';},idx);
     if(r.ok)ok++;else{$('enrollMsg').textContent=r.msg;break;}}
   V.micRelease();enrolling=false;$('recBtn').textContent='Record';
-  if(ok){await V.reload();showSettings();$('enroll').style.display='none';vfShow('Saved. JARVIS now knows your voice in '+niceSetting(V.setting),100,false);stat('Tap Talk to JARVIS.');}};
+  if(ok){await V.reload();showSettings();$('enroll').style.display='none';vfShow('Saved. JARVIS now knows your voice in '+niceSetting(V.setting),100,false);stat('Ready. Tap Talk or type.');}};
 $('addBtn').onclick=()=>{if(!live&&!testing&&V.engineOk)showEnroll('checkin');};
 $('strict').oninput=e=>{if(!V.VP)return;V.VP.threshold=+e.target.value;$('strictVal').textContent='Current: '+V.VP.threshold.toFixed(2)+' (this visit only)';};
 
 // ---------- JARVIS call ----------
 function b64ToF32(b){const s=atob(b);const n=s.length>>1;const o=new Float32Array(n);for(let i=0;i<n;i++){let v=s.charCodeAt(2*i)|(s.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;o[i]=v/32768;}return o;}
 function f32ToB64(f){const u=new Uint8Array(f.length*2);for(let i=0;i<f.length;i++){let v=Math.max(-1,Math.min(1,f[i]));v=v<0?v*32768:v*32767;v=v|0;u[2*i]=v&255;u[2*i+1]=(v>>8)&255;}let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s);}
-function play(b64){const ac=V.audio();const f=b64ToF32(b64);if(!f.length)return;const buf=ac.createBuffer(1,f.length,SR);buf.copyToChannel(f,0);const s=ac.createBufferSource();s.buffer=buf;s.connect(ac.destination);
-  const st=Math.max(ac.currentTime+0.05,playHead);s.start(st);playHead=st+buf.duration;sources.push(s);$('orb').className='talk';if(live)stat('JARVIS is speaking');
-  s.onended=()=>{sources=sources.filter(x=>x!==s);if(!sources.length&&live){$('orb').className='listen';stat(muted?'Muted. Tap the speaker to unmute':'Listening. Only your voice gets through');}};}
-function stopPlay(){sources.forEach(s=>{try{s.stop();}catch(e){}});sources=[];playHead=0;if(live)$('orb').className='listen';}
+function outNode(ac){if(!analyser){analyser=ac.createAnalyser();analyser.fftSize=512;anaBuf=new Float32Array(analyser.fftSize);analyser.connect(ac.destination);
+  clearInterval(anaTimer);anaTimer=setInterval(()=>{if(!sources.length)return;analyser.getFloatTimeDomainData(anaBuf);let s=0;for(let i=0;i<anaBuf.length;i++)s+=anaBuf[i]*anaBuf[i];JFX.target=Math.max(JFX.target||0,Math.min(1,Math.sqrt(s/anaBuf.length)*5));},50);}return analyser;}
+function play(b64){const ac=V.audio();const f=b64ToF32(b64);if(!f.length)return;const buf=ac.createBuffer(1,f.length,SR);buf.copyToChannel(f,0);const s=ac.createBufferSource();s.buffer=buf;try{s.connect(outNode(ac));}catch(e){s.connect(ac.destination);}
+  const st=Math.max(ac.currentTime+0.05,playHead);s.start(st);playHead=st+buf.duration;sources.push(s);JFX.mode='talk';if(live)stat('JARVIS is speaking');
+  s.onended=()=>{sources=sources.filter(x=>x!==s);if(!sources.length&&live){JFX.mode='listen';stat(muted?'Muted. Tap 🔇 to unmute':'Listening · only your voice gets through');}};}
+function stopPlay(){sources.forEach(s=>{try{s.stop();}catch(e){}});sources=[];playHead=0;if(live)JFX.mode='listen';}
 function sendAudio(fr){if(muted)fr=new Float32Array(FRAME);sendBuf.push(fr);sendLen+=fr.length;if(sendLen>=SR*0.1){const all=new Float32Array(sendLen);let o=0;for(const f of sendBuf){all.set(f,o);o+=f.length;}sendBuf=[];sendLen=0;if(ws&&ws.readyState===1)ws.send(JSON.stringify({user_audio_chunk:f32ToB64(all)}));}}
+function micLevel(fr){let s=0;for(let i=0;i<fr.length;i++)s+=fr[i]*fr[i];const l=Math.min(1,Math.sqrt(s/fr.length)*6);if(!sources.length&&!muted)JFX.target=Math.max(JFX.target||0,l);}
 function onBlocked(b){if(b.seconds<1.2)return;let box=$('blk');if(!box){box=document.createElement('div');box.id='blk';$('vf').after(box);}
   const row=document.createElement('div');row.className='brow';row.innerHTML='<span>Blocked '+b.seconds+' s of speech ('+Math.round(b.score*100)+'% match)</span><button>That was me</button>';
   row.querySelector('button').onclick=()=>{b.confirm();row.innerHTML='<span>Saved as your voice. Please say it again.</span>';
     if(ws&&ws.readyState===1&&!askRepeat){askRepeat=true;ws.send(JSON.stringify({type:'contextual_update',text:"Some of Dr. Lemus-Rangel's last words were filtered out by mistake. Ask him briefly to repeat his last request."}));setTimeout(()=>askRepeat=false,8000);}
     setTimeout(()=>row.remove(),9000);};
   box.prepend(row);while(box.children.length>3)box.lastChild.remove();}
-function ui(on){$('talk').classList.toggle('on',on);$('talkt').textContent=on?'End':'Talk to JARVIS';$('mute').classList.toggle('show',on);if(!on){$('orb').className='';muted=false;$('mute').classList.remove('off');}}
+function ui(on){$('talk').classList.toggle('on',on);$('talkt').textContent=on?'End':'Talk';$('mute').classList.toggle('show',on);if(!on){JFX.mode='idle';muted=false;$('mute').classList.remove('off');}}
 async function keepAwake(){try{lock=await navigator.wakeLock.request('screen');}catch(e){}}
 async function start(){
   if(live)return;
-  if(!V.ready()){stat(V.engineOk?'First, teach JARVIS your voice (one time). See the box above.':'The voice filter is still loading. Try again in a few seconds.');if(V.engineOk&&KEY)showEnroll('enroll');return;}
-  live=true;ui(true);stat('Connecting');
+  if(!V.ready()){stat(V.engineOk?'First, teach JARVIS your voice (one time). See the box below.':'The voice filter is still loading. Try again in a few seconds.');if(V.engineOk&&KEY)showEnroll('enroll');return;}
+  live=true;ui(true);stat('Connecting');JFX.mode='listen';
   try{if(await V.micStart()===false||!live)return;}catch(e){V.micRelease();live=false;ui(false);V.diag('mic_failed',{msg:String(e&&e.message||e),name:e&&e.name});stat('Microphone blocked. Tap the icon left of the web address, then Permissions, Microphone, Allow, and tap Talk again. Or call (661) 518-3246.');return;}
   keepAwake();lastInterrupt=0;
-  gate=V.makeGate(sendAudio,st=>{const pct=Math.round(st.score*100);if(st.verdict==='owner')vfShow('Voice filter ON. You ('+pct+'% match)',pct,false);else vfShow('Other voice blocked ('+pct+'% match)',pct,true);},onBlocked);
+  gate=V.makeGate(sendAudio,st=>{const pct=Math.round(st.score*100);if(st.verdict==='owner')vfShow('Voice filter ON · you ('+pct+'% match)',pct,false);else vfShow('Other voice blocked ('+pct+'% match)',pct,true);},onBlocked);
   ws=new WebSocket('wss://api.elevenlabs.io/v1/convai/conversation?agent_id='+AGENT);
-  ws.onopen=()=>{V.diag('call_open',{});ws.send(JSON.stringify({type:'conversation_initiation_client_data'}));
-    ws.send(JSON.stringify({type:'contextual_update',text:'Voice filter is on: speech from anyone other than Dr. Lemus-Rangel is removed on his phone before you hear it. This session is web voice. A standalone connectivity test or test acknowledgment refers to this voice session. Reply briefly without invoking tools or inferring SMS delivery, and follow the existing approval rules for any real request.'}));
-    V.frameCb=fr=>gate.frame(fr);$('orb').className='listen';stat('Listening. Only your voice gets through');
+  ws.onopen=()=>{V.diag('call_open',{version:VERSION});ws.send(JSON.stringify({type:'conversation_initiation_client_data'}));
+    ws.send(JSON.stringify({type:'contextual_update',text:'Voice filter is on: speech from anyone other than Dr. Lemus-Rangel is removed on his phone before you hear it. This session is web voice. A standalone connectivity test or test acknowledgment refers to this voice session. Reply briefly without invoking tools or inferring SMS delivery, and follow the existing approval rules for any real request. When he taps Approve or Not now on an option you showed, you receive it as a message starting with "Approved:" or "Not now:".'}));
+    V.frameCb=fr=>{micLevel(fr);gate.frame(fr);};JFX.mode='listen';stat('Listening · only your voice gets through');
     while(pendingText.length){const v=pendingText.shift();ws.send(JSON.stringify({type:'user_message',text:v}));}};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(x){return;}
     switch(m.type){
@@ -218,16 +406,16 @@ async function start(){
   let last=Date.now();clearInterval(statTimer);statTimer=setInterval(()=>{if(!live){clearInterval(statTimer);return;}if(Date.now()-last>15000){last=Date.now();V.diag('call_stats',gate.stats());}},1000);
 }
 function end(fromServer){live=false;linkPolling(false);if(convId){const c=convId;setTimeout(()=>pullLinks(c),1500);setTimeout(()=>pullLinks(c),6000);}try{gate&&gate.flush();}catch(e){}const micOff=V.micRelease();try{ws&&ws.readyState<2&&ws.close();}catch(e){}ws=null;stopPlay();ui(false);try{lock&&lock.release();}catch(e){}lock=null;
-  stat(micOff?(fromServer?'Call ended. Microphone off. Your links stay below.':'Call ended. Microphone off. Tap Talk to start again.'):'Call ended. Microphone release was not confirmed. Close this tab to stop it.');vfShow('Voice filter ON. Listens only to you',0,false);
-  if(V.VP&&V.needsCheckin())showEnroll('checkin');}
+  stat(micOff?(fromServer?'Call ended · microphone off. Your links stay below.':'Call ended · microphone off.'):'Call ended. Microphone release was not confirmed. Close this tab to stop it.');vfShow('Voice filter ON · listens only to you',0,false);
+  if(V.VP&&V.needsCheckin())showEnroll('checkin');setTimeout(loadBoard,4000);}
 $('talk').onclick=()=>{if(testing||enrolling)return;if(live){stat('Ending');end(false);return;}start().catch(e=>{V.diag('call_start_failed',{msg:String(e&&e.message||e)});end(false);stat('Could not connect: '+(e&&e.message?e.message:e)+'. Try again, or call (661) 518-3246.');});};
-$('mute').onclick=()=>{if(!live)return;muted=!muted;$('mute').classList.toggle('off',muted);stat(muted?'Muted. Tap the speaker to unmute':'Listening. Only your voice gets through');};
-$('typebox').onsubmit=async ev=>{ev.preventDefault();const v=$('msg').value.trim();if(!v)return;$('msg').value='';say('user',v);if(ws&&ws.readyState===1){ws.send(JSON.stringify({type:'user_message',text:v}));return;}pendingText.push(v);if(!live)await start();};
-document.addEventListener('visibilitychange',()=>{if(live&&document.visibilityState==='visible'&&!lock)keepAwake();if(document.hidden&&!live&&!testing&&!enrolling)V.micRelease();});
-$('testBtn').onclick=async()=>{if(live||!V.ready())return;if(testing){testing=false;V.micRelease();$('testBtn').textContent='Check my voice (no call)';vfShow('Voice filter ON. Listens only to you',0,false);return;}
+$('mute').onclick=()=>{if(!live)return;muted=!muted;$('mute').classList.toggle('off',muted);stat(muted?'Muted. Tap 🔇 to unmute':'Listening · only your voice gets through');};
+$('dockin').onsubmit=async ev=>{ev.preventDefault();const v=$('msg').value.trim();if(!v)return;$('msg').value='';say('user',v);if(ws&&ws.readyState===1){ws.send(JSON.stringify({type:'user_message',text:v}));return;}await order(v);};
+document.addEventListener('visibilitychange',()=>{if(live&&document.visibilityState==='visible'&&!lock)keepAwake();if(document.hidden&&!live&&!testing&&!enrolling)V.micRelease();if(!document.hidden&&!live)loadBoard();});
+$('testBtn').onclick=async()=>{if(live||!V.ready())return;if(testing){testing=false;V.micRelease();$('testBtn').textContent='Check my voice (no call)';vfShow('Voice filter ON · listens only to you',0,false);JFX.mode='idle';return;}
   testing=true;$('testBtn').textContent='Stop check';try{if(await V.micStart()===false||!testing)return;}catch(e){V.micRelease();testing=false;$('testBtn').textContent='Check my voice (no call)';stat('Could not open the microphone.');return;}
-  const g=V.makeGate(()=>{},st=>{const pct=Math.round(st.score*100);if(st.verdict==='owner')vfShow('You ('+pct+'% match)',pct,false);else vfShow('Other voice. Would be blocked ('+pct+'%)',pct,true);},onBlocked);
-  V.frameCb=fr=>g.frame(fr);stat('Talk, then let someone else talk. Green = you, orange = blocked.');};
+  const g=V.makeGate(()=>{},st=>{const pct=Math.round(st.score*100);if(st.verdict==='owner')vfShow('You ('+pct+'% match)',pct,false);else vfShow('Other voice · would be blocked ('+pct+'%)',pct,true);},onBlocked);
+  JFX.mode='listen';V.frameCb=fr=>{micLevel(fr);g.frame(fr);};stat('Talk, then let someone else talk. Green = you, orange = blocked.');};
 </script>
 </body>
 </html>
