@@ -301,7 +301,7 @@ async function start(){
   gate=makeGate(sendAudio,st=>{const pct=Math.round(st.score*100);if(st.verdict==='owner')vfShow('Voice filter ON — you ('+pct+'% match)',pct,false);else vfShow('Other voice blocked ('+pct+'% match)',pct,true);});
   ws=new WebSocket('wss://api.elevenlabs.io/v1/convai/conversation?agent_id='+AGENT);
   ws.onopen=()=>{diag('call_open',{rate:ac&&ac.sampleRate});ws.send(JSON.stringify({type:'conversation_initiation_client_data'}));
-    ws.send(JSON.stringify({type:'contextual_update',text:'Voice filter is on: speech from anyone other than Dr. Lemus-Rangel is removed on his phone before you hear it.'}));
+    ws.send(JSON.stringify({type:'contextual_update',text:'Voice filter is on: speech from anyone other than Dr. Lemus-Rangel is removed on his phone before you hear it. This session is web voice. A standalone connectivity test or test acknowledgment refers to this voice session. Reply briefly without invoking tools or inferring SMS delivery, and follow the existing approval rules for any real request.'}));
     frameCb=fr=>gate.frame(fr);$('orb').className='listen';stat('Listening… only your voice gets through');
     while(pendingText.length){const v=pendingText.shift();ws.send(JSON.stringify({type:'user_message',text:v}));}};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(x){return;}
