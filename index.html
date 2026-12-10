@@ -74,6 +74,11 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 </style>
 </head>
 <body>
+<script>
+// Auto-update: if a newer version of this page is published, reload once to show it (GitHub Pages caches up to 10 minutes).
+(function(){const ME='talk-v4.1';function chk(){fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VERSION='(talk-v[0-9.]+)'/);if(m&&m[1]!==ME&&sessionStorage.getItem('jv_reloaded')!==m[1]){sessionStorage.setItem('jv_reloaded',m[1]);location.reload();}}).catch(()=>{});}
+chk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk();});})();
+</script>
 <canvas id="fx"></canvas>
 <main>
 <header>
@@ -228,7 +233,7 @@ const qsKey=new URLSearchParams(location.search).get('k')||'';
 let KEY=qsKey;try{if(qsKey)localStorage.setItem('jarvis_k',qsKey);else KEY=localStorage.getItem('jarvis_k')||'';}catch(e){}
 const VP_URL='https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis-voiceprint';
 const DASH='https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis';
-const VERSION='talk-v4';
+const VERSION='talk-v4.1';
 const $=id=>document.getElementById(id);
 const JFX=window.JFX||{};
 const stat=s=>{$('stat').textContent=s;};
