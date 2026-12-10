@@ -184,6 +184,7 @@ async function afterEngine(){
 }
 
 // ---------- microphone: one shared audio engine for the whole visit ----------
+let micGeneration=0;
 let ac=null,micStream=null,micSrc=null,tap=null,sp=null,frameCb=null,carry=new Float32Array(0),rawFrames=0;
 const workletSrc=`class Tap extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage(c.slice(0));return true;}}registerProcessor('tap',Tap);`;
 function feed(x){rawFrames++;const ratio=ac.sampleRate/SR;
@@ -194,20 +195,27 @@ function audio(){if(!ac){ac=new AudioContext();}if(ac.state!=='running')ac.resum
 async function micStart(){
   audio();
   if(micStream&&micStream.getAudioTracks().some(t=>t.readyState==='live'))return;
-  micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+  const generation=micGeneration;
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+  if(generation!==micGeneration){stream.getTracks().forEach(t=>t.stop());return false;}
+  micStream=stream;
   if(ac.state!=='running')await ac.resume().catch(()=>{});
+  if(generation!==micGeneration)return false;
   if(!tap&&!sp){try{await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([workletSrc],{type:'text/javascript'})));tap=new AudioWorkletNode(ac,'tap');tap.port.onmessage=e=>feed(e.data);const g=ac.createGain();g.gain.value=0;tap.connect(g).connect(ac.destination);}catch(e){diag('worklet_failed',{msg:String(e&&e.message||e)});}}
+  if(generation!==micGeneration)return false;
   if(micSrc){try{micSrc.disconnect();}catch(e){}}
   micSrc=ac.createMediaStreamSource(micStream);
   if(tap&&!sp)micSrc.connect(tap);else{sp=null;useScriptProcessor();}
   const before=rawFrames;await new Promise(r=>setTimeout(r,1200));
-  if(rawFrames===before){diag('mic_silent_switching',{state:ac.state,rate:ac.sampleRate});if(ac.state!=='running')await ac.resume().catch(()=>{});if(rawFrames===before)useScriptProcessor();}
+  if(generation!==micGeneration)return false;
+  if(rawFrames===before){diag('mic_silent_switching',{state:ac.state,rate:ac.sampleRate});if(ac.state!=='running')await ac.resume().catch(()=>{});if(rawFrames===before&&generation===micGeneration)useScriptProcessor();}
+  return generation===micGeneration;
 }
 function useScriptProcessor(){if(sp)return;try{if(tap&&micSrc)micSrc.disconnect(tap);}catch(e){}
   sp=ac.createScriptProcessor(2048,1,1);sp.onaudioprocess=e=>feed(e.inputBuffer.getChannelData(0).slice(0));
   const g=ac.createGain();g.gain.value=0;micSrc.connect(sp);sp.connect(g).connect(ac.destination);diag('using_script_processor',{});}
 function micIdle(){frameCb=null;carry=new Float32Array(0);}
-function micRelease(){micIdle();try{micSrc&&micSrc.disconnect();}catch(e){}micSrc=null;try{micStream&&micStream.getTracks().forEach(t=>t.stop());}catch(e){}micStream=null;if(sp){try{sp.disconnect();}catch(e){}sp=null;}}
+function micRelease(){micGeneration++;micIdle();try{micSrc&&micSrc.disconnect();}catch(e){}micSrc=null;try{micStream&&micStream.getTracks().forEach(t=>t.stop());}catch(e){}micStream=null;if(sp){try{sp.disconnect();}catch(e){}sp=null;}}
 
 // ---------- speech detector ----------
 function makeVad(){const hist=[];let n=0,floor=-70;return fr=>{let s=0;for(const v of fr)s+=v*v;const db=10*Math.log10(s/fr.length+1e-10);
@@ -229,10 +237,10 @@ $('recBtn').onclick=async()=>{
       setTimeout(()=>{if(frames===0){frameCb=null;done();}},4000);});
     if(frames===0){diag('no_audio_frames',{});throw new Error('The microphone sent no sound. Close other apps using the mic and tap Record again.');}
     const all=new Float32Array(voiced.length*FRAME);voiced.forEach((f,i)=>all.set(f,i*FRAME));
-    if(all.length<SR*4){$('enrollMsg').textContent='I did not hear enough. Please read that passage again, a little closer to the phone.';$('recBtn').textContent='Record again';enrolling=false;micIdle();return;}
+    if(all.length<SR*4){$('enrollMsg').textContent='I did not hear enough. Please read that passage again, a little closer to the phone.';$('recBtn').textContent='Record again';enrolling=false;micRelease();return;}
     $('recBtn').textContent='Learning your voice…';
     for(let s=0;s+SR*2<=all.length;s+=SR*1.5){enrollEmbs.push(norm(await embed(all.slice(s,s+SR*2))));}
-    enrollStep++;enrolling=false;micIdle();
+    enrollStep++;enrolling=false;micRelease();
     if(enrollStep<3){$('passage').textContent=PASSAGES[enrollStep];$('enrollMsg').textContent='Passage '+(enrollStep+1)+' of 3';$('recBtn').textContent='Record';$('enrollBar').style.width='0';$('enrollSec').textContent='';return;}
     const embs=(addMode&&VP?VP.embs.map(e=>Array.from(e)):[]).concat(enrollEmbs.map(e=>Array.from(e))).slice(-40);
     const selfS=[];for(let i=0;i<enrollEmbs.length;i++){const others=embs.filter((_,j)=>j!==embs.length-enrollEmbs.length+i);selfS.push(scoreList(enrollEmbs[i],others));}
@@ -240,7 +248,7 @@ $('recBtn').onclick=async()=>{
     VP={embs:embs.map(e=>Float32Array.from(e)),threshold:Math.max(0.35,Math.min(0.6,+(p10-0.2).toFixed(2))),updated:new Date().toISOString(),slices:embs.length};
     const ok=await vpSave(VP);diag('enroll_saved',{slices:VP.slices,threshold:VP.threshold,server:ok});
     $('enroll').style.display='none';showSettings();vfShow('Voice filter ON — listens only to you',0,false);stat('Your voice is saved. Tap Talk to JARVIS.');
-  }catch(e){diag('enroll_error',{msg:String(e&&e.message||e).slice(0,300)});micIdle();$('enrollMsg').textContent=String(e&&e.message||e);$('recBtn').textContent='Record again';enrolling=false;}
+  }catch(e){diag('enroll_error',{msg:String(e&&e.message||e).slice(0,300)});micRelease();$('enrollMsg').textContent=String(e&&e.message||e);$('recBtn').textContent='Record again';enrolling=false;}
 };
 
 // ---------- the gate: holds each sound < 2 s, passes only speech that matches the voiceprint ----------
@@ -288,7 +296,7 @@ async function start(){
   if(live)return;
   if(!ready()){stat(engineOk?'First, teach JARVIS your voice (one time) — see the box above.':'The voice filter is still loading… try again in a few seconds.');if(engineOk&&KEY)showEnroll(false);return;}
   live=true;ui(true);stat('Connecting…');
-  try{await micStart();}catch(e){live=false;ui(false);diag('mic_failed',{msg:String(e&&e.message||e),name:e&&e.name});stat('Microphone blocked. Tap the icon left of the web address → Permissions → Microphone → Allow, then tap Talk again. Or call (661) 518-3246.');return;}
+  try{if(await micStart()===false||!live)return;}catch(e){micRelease();live=false;ui(false);diag('mic_failed',{msg:String(e&&e.message||e),name:e&&e.name});stat('Microphone blocked. Tap the icon left of the web address → Permissions → Microphone → Allow, then tap Talk again. Or call (661) 518-3246.');return;}
   keepAwake();sentChunks=0;audioIn=0;lastInterrupt=0;
   gate=makeGate(sendAudio,st=>{const pct=Math.round(st.score*100);if(st.verdict==='owner')vfShow('Voice filter ON — you ('+pct+'% match)',pct,false);else vfShow('Other voice blocked ('+pct+'% match)',pct,true);});
   ws=new WebSocket('wss://api.elevenlabs.io/v1/convai/conversation?agent_id='+AGENT);
@@ -312,9 +320,9 @@ async function start(){
   ws.onerror=()=>{stat('Connection problem. Tap Talk to reconnect.');};
   let last=0;clearInterval(statTimer);statTimer=setInterval(()=>{if(!live){clearInterval(statTimer);return;}if(Date.now()-last>15000){last=Date.now();diag('call_stats',Object.assign({raw:rawFrames,ctx:ac&&ac.state,sentChunks,heardBack:audioIn},gate.stats()));}},1000);
 }
-function end(fromServer){live=false;linkPolling(false);if(convId){const c=convId;setTimeout(()=>pullLinks(c),1500);setTimeout(()=>pullLinks(c),6000);}micIdle();try{gate&&gate.flush();}catch(e){}try{ws&&ws.readyState<2&&ws.close();}catch(e){}ws=null;stopPlay();ui(false);try{lock&&lock.release();}catch(e){}lock=null;
+function end(fromServer){live=false;linkPolling(false);if(convId){const c=convId;setTimeout(()=>pullLinks(c),1500);setTimeout(()=>pullLinks(c),6000);}micRelease();try{gate&&gate.flush();}catch(e){}try{ws&&ws.readyState<2&&ws.close();}catch(e){}ws=null;stopPlay();ui(false);try{lock&&lock.release();}catch(e){}lock=null;
   stat(fromServer?'Call ended. Your links stay below. Tap Talk to start again.':'Call ended. Tap Talk to start again.');vfShow('Voice filter ON — listens only to you',0,false);}
-$('talk').onclick=()=>{if(testing)return;if(live){stat('Ending…');end(false);return;}start().catch(e=>{diag('call_start_failed',{msg:String(e&&e.message||e)});live=false;ui(false);stat('Could not connect: '+(e&&e.message?e.message:e)+'. Try again, or call (661) 518-3246.');});};
+$('talk').onclick=()=>{if(testing)return;if(live){stat('Ending…');end(false);return;}start().catch(e=>{diag('call_start_failed',{msg:String(e&&e.message||e)});end(false);stat('Could not connect: '+(e&&e.message?e.message:e)+'. Try again, or call (661) 518-3246.');});};
 $('mute').onclick=()=>{if(!live)return;muted=!muted;$('mute').classList.toggle('off',muted);stat(muted?'Muted — tap the speaker to unmute':'Listening… only your voice gets through');};
 $('typebox').onsubmit=async ev=>{ev.preventDefault();const v=$('msg').value.trim();if(!v)return;$('msg').value='';say('user',v);
   if(ws&&ws.readyState===1){ws.send(JSON.stringify({type:'user_message',text:v}));return;}
@@ -325,8 +333,8 @@ document.addEventListener('visibilitychange',()=>{if(live&&document.visibilitySt
 $('strict').oninput=e=>{if(!VP)return;VP.threshold=+e.target.value;$('strictVal').textContent='Current: '+VP.threshold.toFixed(2);};
 $('strict').onchange=()=>{if(VP)vpSave(VP);};
 $('addBtn').onclick=()=>{if(!live&&!testing&&engineOk)showEnroll(true);};
-$('testBtn').onclick=async()=>{if(live||!ready())return;if(testing){testing=false;micIdle();$('testBtn').textContent='Check my voice (no call)';vfShow('Voice filter ON — listens only to you',0,false);return;}
-  testing=true;$('testBtn').textContent='Stop check';try{await micStart();}catch(e){testing=false;$('testBtn').textContent='Check my voice (no call)';stat('Could not open the microphone.');return;}
+$('testBtn').onclick=async()=>{if(live||!ready())return;if(testing){testing=false;micRelease();$('testBtn').textContent='Check my voice (no call)';vfShow('Voice filter ON — listens only to you',0,false);return;}
+  testing=true;$('testBtn').textContent='Stop check';try{if(await micStart()===false||!testing)return;}catch(e){micRelease();testing=false;$('testBtn').textContent='Check my voice (no call)';stat('Could not open the microphone.');return;}
   const g=makeGate(()=>{},st=>{const pct=Math.round(st.score*100);if(st.verdict==='owner')vfShow('You ('+pct+'% match)',pct,false);else vfShow('Other voice — would be blocked ('+pct+'%)',pct,true);});
   frameCb=fr=>g.frame(fr);stat('Talk, then let someone else talk. Green = you, orange = blocked.');};
 </script>
