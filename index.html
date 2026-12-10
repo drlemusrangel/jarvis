@@ -215,7 +215,7 @@ function useScriptProcessor(){if(sp)return;try{if(tap&&micSrc)micSrc.disconnect(
   sp=ac.createScriptProcessor(2048,1,1);sp.onaudioprocess=e=>feed(e.inputBuffer.getChannelData(0).slice(0));
   const g=ac.createGain();g.gain.value=0;micSrc.connect(sp);sp.connect(g).connect(ac.destination);diag('using_script_processor',{});}
 function micIdle(){frameCb=null;carry=new Float32Array(0);}
-function micRelease(){micGeneration++;micIdle();try{micSrc&&micSrc.disconnect();}catch(e){}micSrc=null;try{micStream&&micStream.getTracks().forEach(t=>t.stop());}catch(e){}micStream=null;if(sp){try{sp.disconnect();}catch(e){}sp=null;}}
+function micRelease(){micGeneration++;micIdle();try{micSrc&&micSrc.disconnect();}catch(e){}micSrc=null;const tracks=micStream?micStream.getTracks():[];for(const track of tracks){try{track.stop();}catch(e){}}const released=tracks.every(track=>track.readyState==='ended');if(released)micStream=null;if(sp){try{sp.disconnect();}catch(e){}sp=null;}return released;}
 
 // ---------- speech detector ----------
 function makeVad(){const hist=[];let n=0,floor=-70;return fr=>{let s=0;for(const v of fr)s+=v*v;const db=10*Math.log10(s/fr.length+1e-10);
@@ -320,8 +320,8 @@ async function start(){
   ws.onerror=()=>{stat('Connection problem. Tap Talk to reconnect.');};
   let last=0;clearInterval(statTimer);statTimer=setInterval(()=>{if(!live){clearInterval(statTimer);return;}if(Date.now()-last>15000){last=Date.now();diag('call_stats',Object.assign({raw:rawFrames,ctx:ac&&ac.state,sentChunks,heardBack:audioIn},gate.stats()));}},1000);
 }
-function end(fromServer){live=false;linkPolling(false);if(convId){const c=convId;setTimeout(()=>pullLinks(c),1500);setTimeout(()=>pullLinks(c),6000);}micRelease();try{gate&&gate.flush();}catch(e){}try{ws&&ws.readyState<2&&ws.close();}catch(e){}ws=null;stopPlay();ui(false);try{lock&&lock.release();}catch(e){}lock=null;
-  stat(fromServer?'Call ended. Your links stay below. Tap Talk to start again.':'Call ended. Tap Talk to start again.');vfShow('Voice filter ON — listens only to you',0,false);}
+function end(fromServer){live=false;linkPolling(false);if(convId){const c=convId;setTimeout(()=>pullLinks(c),1500);setTimeout(()=>pullLinks(c),6000);}const micOff=micRelease();try{gate&&gate.flush();}catch(e){}try{ws&&ws.readyState<2&&ws.close();}catch(e){}ws=null;stopPlay();ui(false);try{lock&&lock.release();}catch(e){}lock=null;
+  stat(micOff?(fromServer?'Call ended. Microphone off. Your links stay below.':'Call ended. Microphone off. Tap Talk to start again.'):'Call ended. Microphone release was not confirmed. Close this tab to stop it.');vfShow('Voice filter ON — listens only to you',0,false);}
 $('talk').onclick=()=>{if(testing)return;if(live){stat('Ending…');end(false);return;}start().catch(e=>{diag('call_start_failed',{msg:String(e&&e.message||e)});end(false);stat('Could not connect: '+(e&&e.message?e.message:e)+'. Try again, or call (661) 518-3246.');});};
 $('mute').onclick=()=>{if(!live)return;muted=!muted;$('mute').classList.toggle('off',muted);stat(muted?'Muted — tap the speaker to unmute':'Listening… only your voice gets through');};
 $('typebox').onsubmit=async ev=>{ev.preventDefault();const v=$('msg').value.trim();if(!v)return;$('msg').value='';say('user',v);
