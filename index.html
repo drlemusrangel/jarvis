@@ -51,6 +51,7 @@ details.box summary{cursor:pointer;font-size:12px;letter-spacing:.12em;color:#14
 input[type=range]{width:100%}
 .foot{text-align:center;font-size:13px;color:#777;margin:16px 0}.foot a{color:#14705f}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.brow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:#b45309;border:1px solid #f3d9b5;border-radius:12px;padding:6px 10px;margin:0 0 8px}.brow button{border:0;border-radius:10px;background:#b45309;color:#fff;padding:8px 12px;font-size:14px;white-space:nowrap;cursor:pointer}
 </style>
 </head>
 <body>
@@ -93,14 +94,13 @@ input[type=range]{width:100%}
 </main>
 
 <script type="module">
+import { createVoice, CHECKIN_PASSAGES, SR, FRAME } from 'https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis-voice.js';
 // ===== JARVIS talk page with the always-on voice filter (only Dr. Lemus-Rangel's voice reaches JARVIS) =====
 const AGENT='agent_2501m918ks56f2ms2w24rz0605zk';
 const qsKey=new URLSearchParams(location.search).get('k')||'';
 let KEY=qsKey;try{if(qsKey)localStorage.setItem('jarvis_k',qsKey);else KEY=localStorage.getItem('jarvis_k')||'';}catch(e){}
 const VP_URL='https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis-voiceprint';
-const MODEL_URL='https://huggingface.co/moeru-ai/sherpaw-campplus-zh-en-advanced/resolve/5fc23543ac94200ae77514cf1c40596c5d70f6e8/install/bin/wasm/preload.data';
-const SR=16000,FRAME=320,WIN=0.9,MAXWIN=1.6,OWNER_MEMORY=6000,MAX_HOLD=1700,OWNER_TAIL=250;
-const VERSION='talk-v2';
+const VERSION='talk-v3';
 const PASSAGES=['JARVIS, this is Doctor Lemus-Rangel. I am recording my voice so that you listen only to me, even in a busy cafe, a park or a hospital hallway.','Remind me tomorrow morning to call the IPA in Bakersfield, check on the referral network, and block two hours on Friday afternoon for charting and follow-up notes.','Do I have any reminders from my conversations? Read me the most important ones first, then help me turn the simple ones into tasks, a YouTube video or an Instagram post.'];
 const $=id=>document.getElementById(id);
 const stat=s=>{$('stat').textContent=s;};
@@ -144,199 +144,90 @@ function linkPolling(on){clearInterval(linkTimer);linkTimer=null;if(on)linkTimer
 function say(src,msg){const tx=$('tx');if(tx.dataset.s!=='1'){tx.innerHTML='';tx.dataset.s='1';}const p=document.createElement('p');p.className=src==='user'?'u':'a';p.textContent=(src==='user'?'You: ':'JARVIS: ')+msg;tx.appendChild(p);tx.scrollTop=tx.scrollHeight;}
 render();pullLinks('');
 
-// ---------- voice engine (runs on the phone) ----------
-const workerSrc=`
-import { loadVirtualData } from 'https://cdn.jsdelivr.net/npm/@sherpaw/preloader@0.3.0/dist/index.js';
-import { createExtractor, initSpeakerIdentificationModule } from 'https://cdn.jsdelivr.net/npm/@sherpaw/speaker-identification@0.3.0/dist/index.js';
-let ex=null;
-async function model(url){
-  try{const c=await caches.open('jarvis-voice-v1');let r=await c.match(url);if(!r){r=await fetch(url);if(!r.ok)throw new Error('model '+r.status);await c.put(url,r.clone());}return new Uint8Array(await r.arrayBuffer());}
-  catch(e){const r=await fetch(url);if(!r.ok)throw new Error('model '+r.status);return new Uint8Array(await r.arrayBuffer());}
-}
-onmessage=async e=>{const m=e.data;
-  try{
-    if(m.type==='init'){const mod=await initSpeakerIdentificationModule();loadVirtualData({module:mod,virtualData:{'speaker.onnx':await model(m.url)}});ex=createExtractor(mod,{model:'speaker.onnx',minDurationSeconds:0.4});postMessage({type:'ready',dim:ex.dimension});}
-    else if(m.type==='embed'){const v=ex.extract(m.samples,${SR});postMessage({type:'emb',id:m.id,v},[v.buffer]);}
-  }catch(err){postMessage({type:'error',id:m.id,msg:String(err&&err.message||err)});}
-};`;
-const worker=new Worker(URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'})),{type:'module'});
-let reqId=0;const pending={};let DIM=0,engineOk=false;
-worker.onmessage=e=>{const m=e.data;if(m.type==='ready'){DIM=m.dim;engineOk=true;diag('engine_ready',{dim:m.dim});afterEngine();}else if(m.type==='error'){if(m.id&&pending[m.id]){pending[m.id].rej(new Error(m.msg));delete pending[m.id];}else{diag('engine_failed',{msg:m.msg});stat('The voice filter could not load ('+m.msg+'). Check your connection and reload the page.');}}else if(m.type==='emb'){pending[m.id].res(m.v);delete pending[m.id];}};
-const embed=samples=>new Promise((res,rej)=>{const id=++reqId;pending[id]={res,rej};worker.postMessage({type:'embed',id,samples},[samples.buffer]);});
-worker.postMessage({type:'init',url:MODEL_URL});
-const norm=v=>{let s=0;for(const x of v)s+=x*x;s=Math.sqrt(s)||1;return Float32Array.from(v,x=>x/s);};
-const cos=(a,b)=>{let d=0;for(let i=0;i<a.length;i++)d+=a[i]*b[i];return d;};
-let VP=null;
-const scoreList=(e,list)=>{const n=norm(e);let best=-1,sum=0;for(const p of list){const c=cos(n,p);sum+=c;if(c>best)best=c;}return list.length?0.5*best+0.5*sum/list.length:0;};
-const score=e=>scoreList(e,VP.embs);
-async function vpLoad(){try{const r=await fetch(VP_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k:KEY,action:'get'})});const j=await r.json();if(j&&j.data&&j.data.embs&&j.data.embs.length)return j.data;}catch(e){}
-  try{const l=JSON.parse(localStorage.getItem('jarvis_vp')||'null');if(l&&l.embs)return l;}catch(e){}return null;}
-async function vpSave(d0){const d={...d0,embs:d0.embs.map(e=>Array.from(e,x=>Math.round(x*1e5)/1e5))};try{localStorage.setItem('jarvis_vp',JSON.stringify(d));}catch(e){}
-  try{const r=await fetch(VP_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k:KEY,action:'save',data:d})});const j=await r.json();return !!(j&&j.ok);}catch(e){return false;}}
-const ready=()=>engineOk&&VP&&VP.embs&&VP.embs.length&&VP.embs[0].length===DIM;
+
+// ---------- shared voice engine (same one the Talk window uses; keeps learning your voice) ----------
+let ws=null,gate=null,live=false,testing=false,enrolling=false,muted=false,lock=null,playHead=0,sources=[],lastInterrupt=0,sendBuf=[],sendLen=0,pendingText=[],statTimer=null,askRepeat=false,enrollMode='enroll';
 function vfShow(txt,pct,blocked){$('vft').textContent=txt;if(pct!=null)$('vfm').style.width=Math.max(0,Math.min(100,pct))+'%';$('vfm').style.background=blocked?'#d97706':'#2aa27f';$('vf').classList.toggle('blocked',!!blocked);}
-function showSettings(){$('strict').value=VP.threshold;$('strictVal').textContent='Current: '+Number(VP.threshold).toFixed(2);$('vpInfo').textContent='Voiceprint: '+VP.embs.length+' samples, saved '+String(VP.updated||'').slice(0,10)+'. Stored only in your own database and on this phone.';}
-async function afterEngine(){
-  if(!KEY){stat('Open this page once from your JARVIS dashboard (Talk to JARVIS button) to switch on your voice filter.');vfShow('Voice filter: needs your dashboard link once',0,true);return;}
-  VP=await vpLoad();
-  if(ready()){VP.embs=VP.embs.map(e=>Float32Array.from(e));showSettings();vfShow('Voice filter ON — listens only to you',0,false);stat('Tap Talk to JARVIS. Allow the microphone the first time.');diag('page_loaded',{has_voiceprint:true});}
-  else{diag('page_loaded',{has_voiceprint:false});showEnroll(false);vfShow('Voice filter: needs your voiceprint (one time)',0,true);stat('First, teach JARVIS your voice (one time).');}
-}
-
-// ---------- microphone: one shared audio engine for the whole visit ----------
-let micGeneration=0;
-let ac=null,micStream=null,micSrc=null,tap=null,sp=null,frameCb=null,carry=new Float32Array(0),rawFrames=0;
-const workletSrc=`class Tap extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage(c.slice(0));return true;}}registerProcessor('tap',Tap);`;
-function feed(x){rawFrames++;const ratio=ac.sampleRate/SR;
-  if(ratio!==1){const n=Math.floor(x.length/ratio);const y=new Float32Array(n);for(let i=0;i<n;i++){const p=i*ratio,j=Math.floor(p),f=p-j;y[i]=x[j]*(1-f)+(x[Math.min(j+1,x.length-1)]||0)*f;}x=y;}
-  const m=new Float32Array(carry.length+x.length);m.set(carry);m.set(x,carry.length);let o=0;
-  while(m.length-o>=FRAME){const fr=m.slice(o,o+FRAME);o+=FRAME;if(frameCb)frameCb(fr);}carry=m.slice(o);}
-function audio(){if(!ac){ac=new AudioContext();}if(ac.state!=='running')ac.resume().catch(()=>{});return ac;}
-async function micStart(){
-  audio();
-  if(micStream&&micStream.getAudioTracks().some(t=>t.readyState==='live'))return;
-  const generation=micGeneration;
-  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
-  if(generation!==micGeneration){stream.getTracks().forEach(t=>t.stop());return false;}
-  micStream=stream;
-  if(ac.state!=='running')await ac.resume().catch(()=>{});
-  if(generation!==micGeneration)return false;
-  if(!tap&&!sp){try{await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([workletSrc],{type:'text/javascript'})));tap=new AudioWorkletNode(ac,'tap');tap.port.onmessage=e=>feed(e.data);const g=ac.createGain();g.gain.value=0;tap.connect(g).connect(ac.destination);}catch(e){diag('worklet_failed',{msg:String(e&&e.message||e)});}}
-  if(generation!==micGeneration)return false;
-  if(micSrc){try{micSrc.disconnect();}catch(e){}}
-  micSrc=ac.createMediaStreamSource(micStream);
-  if(tap&&!sp)micSrc.connect(tap);else{sp=null;useScriptProcessor();}
-  const before=rawFrames;await new Promise(r=>setTimeout(r,1200));
-  if(generation!==micGeneration)return false;
-  if(rawFrames===before){diag('mic_silent_switching',{state:ac.state,rate:ac.sampleRate});if(ac.state!=='running')await ac.resume().catch(()=>{});if(rawFrames===before&&generation===micGeneration)useScriptProcessor();}
-  return generation===micGeneration;
-}
-function useScriptProcessor(){if(sp)return;try{if(tap&&micSrc)micSrc.disconnect(tap);}catch(e){}
-  sp=ac.createScriptProcessor(2048,1,1);sp.onaudioprocess=e=>feed(e.inputBuffer.getChannelData(0).slice(0));
-  const g=ac.createGain();g.gain.value=0;micSrc.connect(sp);sp.connect(g).connect(ac.destination);diag('using_script_processor',{});}
-function micIdle(){frameCb=null;carry=new Float32Array(0);}
-function micRelease(){micGeneration++;micIdle();try{micSrc&&micSrc.disconnect();}catch(e){}micSrc=null;const tracks=micStream?micStream.getTracks():[];for(const track of tracks){try{track.stop();}catch(e){}}const released=tracks.every(track=>track.readyState==='ended');if(released)micStream=null;if(sp){try{sp.disconnect();}catch(e){}sp=null;}return released;}
-
-// ---------- speech detector ----------
-function makeVad(){const hist=[];let n=0,floor=-70;return fr=>{let s=0;for(const v of fr)s+=v*v;const db=10*Math.log10(s/fr.length+1e-10);
-  hist.push(db);if(hist.length>150)hist.shift();
-  if(++n%5===0){const srt=hist.slice().sort((a,b)=>a-b);floor=Math.max(-80,srt[Math.floor(srt.length*0.1)]);}
-  return {db,speech:db>floor+8&&db>-58};};}
-
-// ---------- one-time enrollment ----------
-let enrollStep=0,enrollEmbs=[],enrolling=false,addMode=false;
-function showEnroll(add){addMode=!!add;enrollStep=0;enrollEmbs=[];$('enroll').style.display='block';$('passage').textContent=PASSAGES[0];$('enrollMsg').textContent='Passage 1 of 3';$('enrollSec').textContent='';$('enrollBar').style.width='0';$('recBtn').textContent='Record';$('enroll').scrollIntoView({behavior:'smooth'});}
-$('recBtn').onclick=async()=>{
-  if(enrolling||!engineOk)return;enrolling=true;$('recBtn').textContent='Listening… read now';
-  try{
-    try{await micStart();}catch(e){diag('mic_failed',{msg:String(e&&e.message||e),name:e&&e.name});throw new Error('I could not open the microphone. Tap the icon left of the web address → Permissions → Microphone → Allow, then tap Record again.');}
-    const vad=makeVad();const voiced=[];let t0=performance.now(),last=performance.now(),frames=0;
-    await new Promise(done=>{frameCb=fr=>{frames++;const v=vad(fr);if(v.speech){voiced.push(fr);last=performance.now();}
-      const sec=voiced.length*FRAME/SR;$('enrollBar').style.width=Math.min(100,sec/9*100)+'%';$('enrollSec').textContent=sec.toFixed(1)+' s'+(v.speech?' (hearing you)':'');
-      const q=performance.now()-last;if((sec>=9&&q>700)||(sec>=5&&q>2000)||performance.now()-t0>30000){frameCb=null;done();}};
-      setTimeout(()=>{if(frames===0){frameCb=null;done();}},4000);});
-    if(frames===0){diag('no_audio_frames',{});throw new Error('The microphone sent no sound. Close other apps using the mic and tap Record again.');}
-    const all=new Float32Array(voiced.length*FRAME);voiced.forEach((f,i)=>all.set(f,i*FRAME));
-    if(all.length<SR*4){$('enrollMsg').textContent='I did not hear enough. Please read that passage again, a little closer to the phone.';$('recBtn').textContent='Record again';enrolling=false;micRelease();return;}
-    $('recBtn').textContent='Learning your voice…';
-    for(let s=0;s+SR*2<=all.length;s+=SR*1.5){enrollEmbs.push(norm(await embed(all.slice(s,s+SR*2))));}
-    enrollStep++;enrolling=false;micRelease();
-    if(enrollStep<3){$('passage').textContent=PASSAGES[enrollStep];$('enrollMsg').textContent='Passage '+(enrollStep+1)+' of 3';$('recBtn').textContent='Record';$('enrollBar').style.width='0';$('enrollSec').textContent='';return;}
-    const embs=(addMode&&VP?VP.embs.map(e=>Array.from(e)):[]).concat(enrollEmbs.map(e=>Array.from(e))).slice(-40);
-    const selfS=[];for(let i=0;i<enrollEmbs.length;i++){const others=embs.filter((_,j)=>j!==embs.length-enrollEmbs.length+i);selfS.push(scoreList(enrollEmbs[i],others));}
-    selfS.sort((a,b)=>a-b);const p10=selfS[Math.floor(selfS.length*0.1)]||0.6;
-    VP={embs:embs.map(e=>Float32Array.from(e)),threshold:Math.max(0.35,Math.min(0.6,+(p10-0.2).toFixed(2))),updated:new Date().toISOString(),slices:embs.length};
-    const ok=await vpSave(VP);diag('enroll_saved',{slices:VP.slices,threshold:VP.threshold,server:ok});
-    $('enroll').style.display='none';showSettings();vfShow('Voice filter ON — listens only to you',0,false);stat('Your voice is saved. Tap Talk to JARVIS.');
-  }catch(e){diag('enroll_error',{msg:String(e&&e.message||e).slice(0,300)});micRelease();$('enrollMsg').textContent=String(e&&e.message||e);$('recBtn').textContent='Record again';enrolling=false;}
-};
-
-// ---------- the gate: holds each sound < 2 s, passes only speech that matches the voiceprint ----------
-function makeGate(onSend,onState){
-  const vad=makeVad();let buf=[],ring=[],speechFrames=0,silentFrames=0,inSeg=false,segVerdict=null,segScores=[];
-  let lastOwnerAt=-1e9,lastOtherAt=-1e9,blockedFrames=0,busy=false,t=0,curSegId=0;
-  const now=()=>t*20;
-  async function check(){if(busy||!inSeg)return;const voiced=ring.filter(r=>r.sp).map(r=>r.fr);const n=voiced.length*FRAME;if(n<SR*WIN)return;
-    busy=true;const take=Math.min(n,SR*MAXWIN);const all=new Float32Array(take);let o=take;for(let i=voiced.length-1;i>=0&&o>0;i--){const f=voiced[i];const k=Math.min(o,FRAME);all.set(f.subarray(FRAME-k),o-k);o-=k;}
-    try{const s=score(await embed(all));segScores.push(s);const own=s>=VP.threshold;segVerdict=own?'owner':'other';if(own)lastOwnerAt=now();else lastOtherAt=now();onState({score:s,verdict:segVerdict});}catch(e){}busy=false;}
-  function release(force){
-    while(buf.length){const b=buf[0];const age=now()-b.t;let decide=null;
-      if(!b.sp&&!b.seg){decide=(now()-lastOwnerAt<OWNER_TAIL+300&&segVerdict!=='other')?'pass':'mute';}
-      else if(b.seg===curSegId&&segVerdict==='owner')decide='pass';
-      else if(b.seg===curSegId&&segVerdict==='other')decide='mute';
-      else if(b.seg!==curSegId)decide=b.v||'mute';
-      if(!decide){if(age<MAX_HOLD&&!force)break;decide=(now()-lastOwnerAt<OWNER_MEMORY&&lastOwnerAt>lastOtherAt)?'pass':'mute';}
-      buf.shift();if(decide==='pass')onSend(b.fr);else{onSend(new Float32Array(FRAME));if(b.sp)blockedFrames++;}
-    }}
-  return {frame(fr){t++;const v=vad(fr);ring.push({fr,sp:v.speech});if(ring.length>MAXWIN*SR/FRAME*1.6)ring.shift();
-      if(v.speech){speechFrames++;silentFrames=0;if(!inSeg&&speechFrames>=3){inSeg=true;curSegId++;segVerdict=null;segScores=[];buf.slice(-3).forEach(b=>{b.seg=curSegId;b.sp=true;});}}
-      else{silentFrames++;if(silentFrames>15){if(inSeg){if(!segVerdict){segVerdict=(now()-lastOwnerAt<OWNER_MEMORY&&lastOwnerAt>lastOtherAt)?'owner':'other';}
-            const vd=segVerdict==='owner'?'pass':'mute';buf.forEach(b=>{if(b.seg===curSegId)b.v=vd;});curSegId++;}
-          inSeg=false;speechFrames=0;ring=ring.slice(-10);}}
-      buf.push({fr,t:now(),sp:v.speech,seg:inSeg?curSegId:0});
-      if(inSeg&&t%10===0)check();
-      release(false);},
-    blocked(){return blockedFrames*FRAME/SR;},
-    stats(){return {t,speechSegs:curSegId,lastScore:segScores.length?+segScores[segScores.length-1].toFixed(2):null,verdict:segVerdict,blocked:+(blockedFrames*FRAME/SR).toFixed(1)};},
-    flush(){release(true);}};
-}
+function niceSetting(s){if(!s)return 'this setting';const p=s.split('/');return p[0]+', '+(p[1]==='built-in'?'built-in mic':p[1]+' mic')+', '+p[2]+' room';}
+function showSettings(){const VP=V.VP;if(!VP)return;$('strict').value=VP.threshold;$('strictVal').textContent='Current: '+Number(VP.threshold).toFixed(2)+' (JARVIS adjusts this as it learns)';$('vpInfo').textContent='Voiceprint: '+(VP.slices||VP.embs.length)+' samples, updated '+String(VP.updated||'').slice(0,10)+'. It keeps learning from your calls and check-ins. Only voice fingerprints are saved, never recordings.'+(V.learned?' Learned '+V.learned+' new this visit.':'');}
+const V=createVoice({key:KEY,source:'private-voice',
+  onStatus:s=>stat(s),
+  onReady:v=>{if(!KEY){stat('Open this page once from your JARVIS dashboard (Talk to JARVIS button) to switch on your voice filter.');vfShow('Voice filter: needs your key',0,true);return;}
+    if(!v.VP){showEnroll('enroll');stat('First, teach JARVIS your voice (one time). See the box above.');vfShow('Voice filter: needs your voice once',0,true);return;}
+    showSettings();vfShow('Voice filter ON. Listens only to you',0,false);stat('Tap Talk to JARVIS.');},
+  onSetting:(v,s)=>{if(v.VP&&v.needsCheckin(s)&&!enrolling)showEnroll('checkin',s);},
+  onLearn:()=>showSettings()});
+window.__jv=V;
+function showEnroll(mode,s){enrollMode=mode;$('enroll').style.display='block';
+  $('enroll').querySelector('h3').textContent=mode==='enroll'?'ONE-TIME: TEACH JARVIS YOUR VOICE':'NEW SETTING: 30-SECOND CHECK-IN';
+  $('enroll').querySelector('.q').textContent=mode==='enroll'?'So JARVIS listens only to you. Tap Record and read the text out loud in your normal voice (three short passages, about 30 seconds).':'JARVIS noticed a new setting ('+niceSetting(s||V.setting)+'). Read one short passage here so it hears you clearly in this setting.'+(live?' You can do it after this call.':'');
+  $('passage').textContent=CHECKIN_PASSAGES[Math.floor(Math.random()*CHECKIN_PASSAGES.length)];$('enrollMsg').textContent=mode==='enroll'?'Passage 1 of 3':'';$('enrollSec').textContent='';$('enrollBar').style.width='0';$('recBtn').textContent='Record';}
+$('recBtn').onclick=async()=>{if(enrolling||!V.engineOk)return;if(live){stat('End the call first, then tap Record.');return;}enrolling=true;
+  try{if(await V.micStart()===false)throw new Error('mic');}catch(e){enrolling=false;V.diag('mic_failed',{msg:String(e&&e.message||e)});stat('I could not open the microphone. Tap the icon left of the web address, then Permissions, Microphone, Allow, and tap Record again.');return;}
+  const n=enrollMode==='enroll'?3:1;let ok=0;
+  for(let i=0;i<n;i++){const idx=Math.floor(Math.random()*CHECKIN_PASSAGES.length);$('passage').textContent=CHECKIN_PASSAGES[idx];if(n>1)$('enrollMsg').textContent='Passage '+(i+1)+' of '+n;$('recBtn').textContent='Listening. Read now';
+    const r=await V.checkin((p,sp)=>{$('enrollBar').style.width=Math.round(p*100)+'%';$('enrollSec').textContent=sp?'Hearing you':'Waiting for your voice';},idx);
+    if(r.ok)ok++;else{$('enrollMsg').textContent=r.msg;break;}}
+  V.micRelease();enrolling=false;$('recBtn').textContent='Record';
+  if(ok){await V.reload();showSettings();$('enroll').style.display='none';vfShow('Saved. JARVIS now knows your voice in '+niceSetting(V.setting),100,false);stat('Tap Talk to JARVIS.');}};
+$('addBtn').onclick=()=>{if(!live&&!testing&&V.engineOk)showEnroll('checkin');};
+$('strict').oninput=e=>{if(!V.VP)return;V.VP.threshold=+e.target.value;$('strictVal').textContent='Current: '+V.VP.threshold.toFixed(2)+' (this visit only)';};
 
 // ---------- JARVIS call ----------
-let ws=null,gate=null,live=false,testing=false,muted=false,lock=null,playHead=0,sources=[],lastInterrupt=0,sendBuf=[],sendLen=0,sentChunks=0,audioIn=0,statTimer=null,pendingText=[];
 function b64ToF32(b){const s=atob(b);const n=s.length>>1;const o=new Float32Array(n);for(let i=0;i<n;i++){let v=s.charCodeAt(2*i)|(s.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;o[i]=v/32768;}return o;}
 function f32ToB64(f){const u=new Uint8Array(f.length*2);for(let i=0;i<f.length;i++){let v=Math.max(-1,Math.min(1,f[i]));v=v<0?v*32768:v*32767;v=v|0;u[2*i]=v&255;u[2*i+1]=(v>>8)&255;}let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s);}
-function play(b64){if(!ac)return;const f=b64ToF32(b64);const buf=ac.createBuffer(1,f.length,SR);buf.copyToChannel(f,0);const s=ac.createBufferSource();s.buffer=buf;s.connect(ac.destination);
-  const st=Math.max(ac.currentTime+0.05,playHead);s.start(st);playHead=st+buf.duration;sources.push(s);$('orb').className='talk';if(live)stat('JARVIS is speaking…');
-  s.onended=()=>{sources=sources.filter(x=>x!==s);if(!sources.length&&live){$('orb').className='listen';stat(muted?'Muted — tap the speaker to unmute':'Listening… only your voice gets through');}};}
+function play(b64){const ac=V.audio();const f=b64ToF32(b64);if(!f.length)return;const buf=ac.createBuffer(1,f.length,SR);buf.copyToChannel(f,0);const s=ac.createBufferSource();s.buffer=buf;s.connect(ac.destination);
+  const st=Math.max(ac.currentTime+0.05,playHead);s.start(st);playHead=st+buf.duration;sources.push(s);$('orb').className='talk';if(live)stat('JARVIS is speaking');
+  s.onended=()=>{sources=sources.filter(x=>x!==s);if(!sources.length&&live){$('orb').className='listen';stat(muted?'Muted. Tap the speaker to unmute':'Listening. Only your voice gets through');}};}
 function stopPlay(){sources.forEach(s=>{try{s.stop();}catch(e){}});sources=[];playHead=0;if(live)$('orb').className='listen';}
-function sendAudio(fr){if(muted)fr=new Float32Array(FRAME);sendBuf.push(fr);sendLen+=fr.length;if(sendLen>=SR*0.1){const all=new Float32Array(sendLen);let o=0;for(const f of sendBuf){all.set(f,o);o+=f.length;}sendBuf=[];sendLen=0;if(ws&&ws.readyState===1){ws.send(JSON.stringify({user_audio_chunk:f32ToB64(all)}));sentChunks++;}}}
+function sendAudio(fr){if(muted)fr=new Float32Array(FRAME);sendBuf.push(fr);sendLen+=fr.length;if(sendLen>=SR*0.1){const all=new Float32Array(sendLen);let o=0;for(const f of sendBuf){all.set(f,o);o+=f.length;}sendBuf=[];sendLen=0;if(ws&&ws.readyState===1)ws.send(JSON.stringify({user_audio_chunk:f32ToB64(all)}));}}
+function onBlocked(b){if(b.seconds<1.2)return;let box=$('blk');if(!box){box=document.createElement('div');box.id='blk';$('vf').after(box);}
+  const row=document.createElement('div');row.className='brow';row.innerHTML='<span>Blocked '+b.seconds+' s of speech ('+Math.round(b.score*100)+'% match)</span><button>That was me</button>';
+  row.querySelector('button').onclick=()=>{b.confirm();row.innerHTML='<span>Saved as your voice. Please say it again.</span>';
+    if(ws&&ws.readyState===1&&!askRepeat){askRepeat=true;ws.send(JSON.stringify({type:'contextual_update',text:"Some of Dr. Lemus-Rangel's last words were filtered out by mistake. Ask him briefly to repeat his last request."}));setTimeout(()=>askRepeat=false,8000);}
+    setTimeout(()=>row.remove(),9000);};
+  box.prepend(row);while(box.children.length>3)box.lastChild.remove();}
 function ui(on){$('talk').classList.toggle('on',on);$('talkt').textContent=on?'End':'Talk to JARVIS';$('mute').classList.toggle('show',on);if(!on){$('orb').className='';muted=false;$('mute').classList.remove('off');}}
 async function keepAwake(){try{lock=await navigator.wakeLock.request('screen');}catch(e){}}
 async function start(){
   if(live)return;
-  if(!ready()){stat(engineOk?'First, teach JARVIS your voice (one time) — see the box above.':'The voice filter is still loading… try again in a few seconds.');if(engineOk&&KEY)showEnroll(false);return;}
-  live=true;ui(true);stat('Connecting…');
-  try{if(await micStart()===false||!live)return;}catch(e){micRelease();live=false;ui(false);diag('mic_failed',{msg:String(e&&e.message||e),name:e&&e.name});stat('Microphone blocked. Tap the icon left of the web address → Permissions → Microphone → Allow, then tap Talk again. Or call (661) 518-3246.');return;}
-  keepAwake();sentChunks=0;audioIn=0;lastInterrupt=0;
-  gate=makeGate(sendAudio,st=>{const pct=Math.round(st.score*100);if(st.verdict==='owner')vfShow('Voice filter ON — you ('+pct+'% match)',pct,false);else vfShow('Other voice blocked ('+pct+'% match)',pct,true);});
+  if(!V.ready()){stat(V.engineOk?'First, teach JARVIS your voice (one time). See the box above.':'The voice filter is still loading. Try again in a few seconds.');if(V.engineOk&&KEY)showEnroll('enroll');return;}
+  live=true;ui(true);stat('Connecting');
+  try{if(await V.micStart()===false||!live)return;}catch(e){V.micRelease();live=false;ui(false);V.diag('mic_failed',{msg:String(e&&e.message||e),name:e&&e.name});stat('Microphone blocked. Tap the icon left of the web address, then Permissions, Microphone, Allow, and tap Talk again. Or call (661) 518-3246.');return;}
+  keepAwake();lastInterrupt=0;
+  gate=V.makeGate(sendAudio,st=>{const pct=Math.round(st.score*100);if(st.verdict==='owner')vfShow('Voice filter ON. You ('+pct+'% match)',pct,false);else vfShow('Other voice blocked ('+pct+'% match)',pct,true);},onBlocked);
   ws=new WebSocket('wss://api.elevenlabs.io/v1/convai/conversation?agent_id='+AGENT);
-  ws.onopen=()=>{diag('call_open',{rate:ac&&ac.sampleRate});ws.send(JSON.stringify({type:'conversation_initiation_client_data'}));
+  ws.onopen=()=>{V.diag('call_open',{});ws.send(JSON.stringify({type:'conversation_initiation_client_data'}));
     ws.send(JSON.stringify({type:'contextual_update',text:'Voice filter is on: speech from anyone other than Dr. Lemus-Rangel is removed on his phone before you hear it. This session is web voice. A standalone connectivity test or test acknowledgment refers to this voice session. Reply briefly without invoking tools or inferring SMS delivery, and follow the existing approval rules for any real request.'}));
-    frameCb=fr=>gate.frame(fr);$('orb').className='listen';stat('Listening… only your voice gets through');
+    V.frameCb=fr=>gate.frame(fr);$('orb').className='listen';stat('Listening. Only your voice gets through');
     while(pendingText.length){const v=pendingText.shift();ws.send(JSON.stringify({type:'user_message',text:v}));}};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(x){return;}
     switch(m.type){
       case 'conversation_initiation_metadata':convId=(m.conversation_initiation_metadata_event&&m.conversation_initiation_metadata_event.conversation_id)||null;linkPolling(true);break;
       case 'agent_tool_response':setTimeout(()=>pullLinks(convId),600);break;
       case 'ping':ws.send(JSON.stringify({type:'pong',event_id:m.ping_event.event_id}));break;
-      case 'audio':audioIn++;if(m.audio_event.event_id>=lastInterrupt&&m.audio_event.audio_base_64)play(m.audio_event.audio_base_64);break;
+      case 'audio':if(m.audio_event.event_id>=lastInterrupt&&m.audio_event.audio_base_64)play(m.audio_event.audio_base_64);break;
       case 'interruption':lastInterrupt=m.interruption_event.event_id;stopPlay();break;
       case 'user_transcript':if(m.user_transcription_event&&m.user_transcription_event.user_transcript)say('user',m.user_transcription_event.user_transcript);break;
       case 'agent_response':if(m.agent_response_event&&m.agent_response_event.agent_response)say('ai',m.agent_response_event.agent_response);setTimeout(()=>pullLinks(convId),800);break;
       case 'client_tool_call':{const c=m.client_tool_call;let res='shown',err=false;if(c.tool_name==='show_links')addLinks(c.parameters&&c.parameters.links);else{res='not available on this page';err=true;}
         ws.send(JSON.stringify({type:'client_tool_result',tool_call_id:c.tool_call_id,result:res,is_error:err}));break;}
-      case 'error':diag('server_error',{msg:JSON.stringify(m).slice(0,300)});break;}};
-  ws.onclose=ev=>{diag('call_closed',{code:ev.code,reason:String(ev.reason||'').slice(0,200),blocked:gate?+gate.blocked().toFixed(1):0});if(live){end(true);}};
-  ws.onerror=()=>{stat('Connection problem. Tap Talk to reconnect.');};
-  let last=0;clearInterval(statTimer);statTimer=setInterval(()=>{if(!live){clearInterval(statTimer);return;}if(Date.now()-last>15000){last=Date.now();diag('call_stats',Object.assign({raw:rawFrames,ctx:ac&&ac.state,sentChunks,heardBack:audioIn},gate.stats()));}},1000);
+      case 'error':V.diag('server_error',{msg:JSON.stringify(m).slice(0,300)});break;}};
+  ws.onclose=ev=>{V.diag('call_closed',{code:ev.code,reason:String(ev.reason||'').slice(0,200),blocked:gate?+gate.blocked().toFixed(1):0,stats:gate?gate.stats():null});if(live)end(true);};
+  ws.onerror=()=>stat('Connection problem. Tap Talk to reconnect.');
+  let last=Date.now();clearInterval(statTimer);statTimer=setInterval(()=>{if(!live){clearInterval(statTimer);return;}if(Date.now()-last>15000){last=Date.now();V.diag('call_stats',gate.stats());}},1000);
 }
-function end(fromServer){live=false;linkPolling(false);if(convId){const c=convId;setTimeout(()=>pullLinks(c),1500);setTimeout(()=>pullLinks(c),6000);}const micOff=micRelease();try{gate&&gate.flush();}catch(e){}try{ws&&ws.readyState<2&&ws.close();}catch(e){}ws=null;stopPlay();ui(false);try{lock&&lock.release();}catch(e){}lock=null;
-  stat(micOff?(fromServer?'Call ended. Microphone off. Your links stay below.':'Call ended. Microphone off. Tap Talk to start again.'):'Call ended. Microphone release was not confirmed. Close this tab to stop it.');vfShow('Voice filter ON — listens only to you',0,false);}
-$('talk').onclick=()=>{if(testing)return;if(live){stat('Ending…');end(false);return;}start().catch(e=>{diag('call_start_failed',{msg:String(e&&e.message||e)});end(false);stat('Could not connect: '+(e&&e.message?e.message:e)+'. Try again, or call (661) 518-3246.');});};
-$('mute').onclick=()=>{if(!live)return;muted=!muted;$('mute').classList.toggle('off',muted);stat(muted?'Muted — tap the speaker to unmute':'Listening… only your voice gets through');};
-$('typebox').onsubmit=async ev=>{ev.preventDefault();const v=$('msg').value.trim();if(!v)return;$('msg').value='';say('user',v);
-  if(ws&&ws.readyState===1){ws.send(JSON.stringify({type:'user_message',text:v}));return;}
-  pendingText.push(v);if(!live)await start();};
-document.addEventListener('visibilitychange',()=>{if(live&&document.visibilityState==='visible'&&!lock)keepAwake();if(document.hidden&&!live&&!testing&&!enrolling)micRelease();});
-
-// ---------- settings ----------
-$('strict').oninput=e=>{if(!VP)return;VP.threshold=+e.target.value;$('strictVal').textContent='Current: '+VP.threshold.toFixed(2);};
-$('strict').onchange=()=>{if(VP)vpSave(VP);};
-$('addBtn').onclick=()=>{if(!live&&!testing&&engineOk)showEnroll(true);};
-$('testBtn').onclick=async()=>{if(live||!ready())return;if(testing){testing=false;micRelease();$('testBtn').textContent='Check my voice (no call)';vfShow('Voice filter ON — listens only to you',0,false);return;}
-  testing=true;$('testBtn').textContent='Stop check';try{if(await micStart()===false||!testing)return;}catch(e){micRelease();testing=false;$('testBtn').textContent='Check my voice (no call)';stat('Could not open the microphone.');return;}
-  const g=makeGate(()=>{},st=>{const pct=Math.round(st.score*100);if(st.verdict==='owner')vfShow('You ('+pct+'% match)',pct,false);else vfShow('Other voice — would be blocked ('+pct+'%)',pct,true);});
-  frameCb=fr=>g.frame(fr);stat('Talk, then let someone else talk. Green = you, orange = blocked.');};
+function end(fromServer){live=false;linkPolling(false);if(convId){const c=convId;setTimeout(()=>pullLinks(c),1500);setTimeout(()=>pullLinks(c),6000);}try{gate&&gate.flush();}catch(e){}const micOff=V.micRelease();try{ws&&ws.readyState<2&&ws.close();}catch(e){}ws=null;stopPlay();ui(false);try{lock&&lock.release();}catch(e){}lock=null;
+  stat(micOff?(fromServer?'Call ended. Microphone off. Your links stay below.':'Call ended. Microphone off. Tap Talk to start again.'):'Call ended. Microphone release was not confirmed. Close this tab to stop it.');vfShow('Voice filter ON. Listens only to you',0,false);
+  if(V.VP&&V.needsCheckin())showEnroll('checkin');}
+$('talk').onclick=()=>{if(testing||enrolling)return;if(live){stat('Ending');end(false);return;}start().catch(e=>{V.diag('call_start_failed',{msg:String(e&&e.message||e)});end(false);stat('Could not connect: '+(e&&e.message?e.message:e)+'. Try again, or call (661) 518-3246.');});};
+$('mute').onclick=()=>{if(!live)return;muted=!muted;$('mute').classList.toggle('off',muted);stat(muted?'Muted. Tap the speaker to unmute':'Listening. Only your voice gets through');};
+$('typebox').onsubmit=async ev=>{ev.preventDefault();const v=$('msg').value.trim();if(!v)return;$('msg').value='';say('user',v);if(ws&&ws.readyState===1){ws.send(JSON.stringify({type:'user_message',text:v}));return;}pendingText.push(v);if(!live)await start();};
+document.addEventListener('visibilitychange',()=>{if(live&&document.visibilityState==='visible'&&!lock)keepAwake();if(document.hidden&&!live&&!testing&&!enrolling)V.micRelease();});
+$('testBtn').onclick=async()=>{if(live||!V.ready())return;if(testing){testing=false;V.micRelease();$('testBtn').textContent='Check my voice (no call)';vfShow('Voice filter ON. Listens only to you',0,false);return;}
+  testing=true;$('testBtn').textContent='Stop check';try{if(await V.micStart()===false||!testing)return;}catch(e){V.micRelease();testing=false;$('testBtn').textContent='Check my voice (no call)';stat('Could not open the microphone.');return;}
+  const g=V.makeGate(()=>{},st=>{const pct=Math.round(st.score*100);if(st.verdict==='owner')vfShow('You ('+pct+'% match)',pct,false);else vfShow('Other voice. Would be blocked ('+pct+'%)',pct,true);},onBlocked);
+  V.frameCb=fr=>g.frame(fr);stat('Talk, then let someone else talk. Green = you, orange = blocked.');};
 </script>
 </body>
 </html>
