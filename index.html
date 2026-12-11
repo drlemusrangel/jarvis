@@ -38,6 +38,10 @@ header{display:flex;justify-content:space-between;align-items:flex-start}
 .dec button{flex:1;border:0;border-radius:11px;padding:11px 8px;font-size:15px;font-weight:600;cursor:pointer}
 .ok{background:linear-gradient(135deg,var(--acc),hsl(calc(var(--h) + 30) 90% 55%));color:#04050a}
 .no{background:rgba(255,255,255,.08);color:var(--txt);border:1px solid var(--line)!important}
+.dec .row button{min-width:0}.dn{background:hsl(150 55% 42% / .9);color:#04120a}
+.hdl{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.hdl summary{cursor:pointer;font-size:13px;color:var(--mut);list-style:none}.hdl summary::-webkit-details-marker{display:none}
+.hrow{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(255,255,255,.05);font-size:13px}.hrow:first-of-type{border-top:0}.hrow p{margin:0;flex:1;color:var(--txt);opacity:.85}.hrow .m{display:block;color:var(--mut);margin-top:2px}.hrow .m b{color:var(--acc)}
+.hrow button{flex:none;background:rgba(255,255,255,.08);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:5px 9px;font-size:12px;cursor:pointer;margin-left:4px}
 .dec.done{opacity:.75}.dec .res{font-size:13px;color:var(--mut)}.dec .res b{color:var(--acc)}.dec.nope .res b{color:#cbd5e1}
 a.lb{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:12px;margin:6px 0;color:var(--txt);text-decoration:none;font-weight:600;font-size:15px}
 a.lb span{color:var(--acc)}
@@ -76,7 +80,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 <body>
 <script>
 // Auto-update: if a newer version of this page is published, reload once to show it (GitHub Pages caches up to 10 minutes).
-(function(){const ME='talk-v4.1';function chk(){fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VERSION='(talk-v[0-9.]+)'/);if(m&&m[1]!==ME&&sessionStorage.getItem('jv_reloaded')!==m[1]){sessionStorage.setItem('jv_reloaded',m[1]);location.reload();}}).catch(()=>{});}
+(function(){const ME='talk-v4.2';function chk(){fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VERSION='(talk-v[0-9.]+)'/);if(m&&m[1]!==ME&&sessionStorage.getItem('jv_reloaded')!==m[1]){sessionStorage.setItem('jv_reloaded',m[1]);location.reload();}}).catch(()=>{});}
 chk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk();});})();
 </script>
 <canvas id="fx"></canvas>
@@ -99,7 +103,7 @@ chk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk(
 </div>
 
 <div class="card" id="lkbox"><h3><span>FROM JARVIS<span class="badge" id="pend" style="display:none"></span></span><button id="clearOld">Clear handled</button></h3>
- <div id="lk"><p class="note">Decisions, links and forms JARVIS gives you appear here. Approve or Not now goes straight back to JARVIS.</p></div>
+ <div id="lk"><p class="note">Decisions, links and forms JARVIS gives you appear here. Approve, Already done or Not now goes straight back to JARVIS, and the item leaves this list on every device.</p></div>
 </div>
 
 <div class="card" id="today"><h3><span>TODAY</span><span id="planAt" class="note" style="margin:0;letter-spacing:0"></span></h3><div id="planBox"><p class="note">Loading your day…</p></div></div>
@@ -233,7 +237,7 @@ const qsKey=new URLSearchParams(location.search).get('k')||'';
 let KEY=qsKey;try{if(qsKey)localStorage.setItem('jarvis_k',qsKey);else KEY=localStorage.getItem('jarvis_k')||'';}catch(e){}
 const VP_URL='https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis-voiceprint';
 const DASH='https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis';
-const VERSION='talk-v4.1';
+const VERSION='talk-v4.2';
 const $=id=>document.getElementById(id);
 const JFX=window.JFX||{};
 const stat=s=>{$('stat').textContent=s;};
@@ -253,6 +257,15 @@ items.forEach(x=>{x.fresh=false;if(!x.at)x.at=null;});
 let decided={};try{decided=JSON.parse(localStorage.getItem('jarvisDecided')||'{}');}catch(e){decided={};}
 const saveItems=()=>{try{localStorage.setItem('jarvisLinks',JSON.stringify(items));}catch(e){}};
 const saveDec=()=>{try{localStorage.setItem('jarvisDecided',JSON.stringify(decided));}catch(e){}};
+const LABEL={yes:'✓ Approved',done:'✓ Already done',no:'Not now'};
+// Decisions are saved on the JARVIS server too, so a choice made on one device clears the item everywhere.
+async function syncDecisions(){if(!KEY)return;try{const j=await api('decide',{});if(j&&j.ok&&j.decisions){const srv=j.decisions;
+  Object.keys(srv).forEach(id=>{const d=srv[id];if(!decided[id]||decided[id].c!==d.c||!decided[id].st)decided[id]={c:d.c,at:d.at,st:d.st||(decided[id]&&decided[id].st)||''};});
+  Object.keys(decided).forEach(id=>{if(!srv[id]&&decided[id].synced){delete decided[id];}});
+  Object.keys(decided).forEach(id=>{if(srv[id])decided[id].synced=true;});saveDec();render();}}catch(e){}}
+function saveChoice(id,text,c,st){return api('decide',{id,choice:c,text,status:st||''}).then(j=>{if(j&&j.ok&&decided[id])decided[id].synced=true;saveDec();return j&&j.ok;}).catch(()=>false);}
+const gid=it=>'g'+hash(normT(it.text));
+
 const hash=s=>{let h=5381;s=String(s);for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return 'o'+(h>>>0).toString(36);};
 const isSelf=u=>/drlemusrangel\.github\.io\/jarvis/i.test(u)||u.replace(/[?#].*$/,'').replace(/\/$/,'')===DASH;
 function parseLines(text){
@@ -265,25 +278,50 @@ function parseLines(text){
   }).filter(x=>!(x.kind==='link'&&isSelf(x.url)));
 }
 function render(){
-  const lk=$('lk');let pending=0;
-  if(!items.length){$('pend').style.display='none';return;}
-  lk.innerHTML=items.slice(0,15).map((it,gi)=>{const lines=parseLines(it.text);if(!lines.length)return '';
-    return '<div class="grp"><div class="when">'+esc(it.at?whenTxt(it.at):(it.time||''))+(it.fresh?'<span class="new">NEW</span>':'')+'</div>'+lines.map(x=>{
+  const lk=$('lk');let pending=0;const handled=[];
+  const vis=items.filter(it=>!(decided[gid(it)]&&decided[gid(it)].c==='cleared'));
+  if(!vis.length){$('pend').style.display='none';lk.innerHTML='<p class="note">Nothing waiting.</p>';chips();return;}
+  let html=vis.slice(0,15).map(it=>{const lines=parseLines(it.text);if(!lines.length)return '';
+    const body=lines.map(x=>{
       if(x.kind==='link')return '<a class="lb" target="_blank" rel="noopener" href="'+esc(x.url)+'">'+esc(x.label)+' <span>↗</span></a>'+(x.note?'<div class="note">'+esc(x.note)+'</div>':'');
       if(x.kind==='opt'){const id=hash(x.text),d=decided[id];
-        if(d)return '<div class="dec done'+(d.c==='no'?' nope':'')+'"><p>'+esc(x.text)+'</p><div class="res"><b>'+(d.c==='yes'?'✓ Approved':'Not now')+'</b> · sent to JARVIS '+esc(whenTxt(d.at))+(d.st?' · '+esc(d.st):'')+'</div></div>';
-        pending++;return '<div class="dec" data-id="'+id+'"><p>'+esc(x.text)+'</p><div class="row"><button class="ok" data-c="yes">Approve</button><button class="no" data-c="no">Not now</button></div></div>';}
-      return '<div class="note">'+esc(x.text)+'</div>';}).join('')+'</div>';}).join('')||'<p class="note">Nothing waiting.</p>';
+        if(d&&d.c!=='cleared'){handled.push({id,text:x.text,d});return '';}
+        pending++;return '<div class="dec" data-id="'+id+'"><p>'+esc(x.text)+'</p><div class="row"><button class="ok" data-c="yes">Approve</button><button class="dn" data-c="done">Already done</button><button class="no" data-c="no">Not now</button></div></div>';}
+      return '<div class="note">'+esc(x.text)+'</div>';}).join('');
+    if(!body)return '';
+    return '<div class="grp"><div class="when">'+esc(it.at?whenTxt(it.at):(it.time||''))+(it.fresh?'<span class="new">NEW</span>':'')+'</div>'+body+'</div>';}).join('');
+  if(!html)html='<p class="note">Nothing waiting.</p>';
+  if(handled.length){handled.sort((a,b)=>new Date(b.d.at||0)-new Date(a.d.at||0));
+    html+='<details class="hdl"><summary>Handled ('+handled.length+') ▾ tap to see or undo</summary>'+handled.map(h=>{const bad=/not confirmed|not reached/i.test(h.d.st||'');
+      return '<div class="hrow" data-id="'+h.id+'"><p>'+esc(h.text)+'<span class="m"><b>'+esc(LABEL[h.d.c]||h.d.c)+'</b> · '+esc(whenTxt(h.d.at))+(h.d.st?' · '+esc(h.d.st):'')+'</span></p>'+(bad?'<button data-h="resend">Resend</button>':'')+'<button data-h="undo">Undo</button></div>';}).join('')+'</details>';}
+  lk.innerHTML=html;
   $('pend').style.display=pending?'inline':'none';$('pend').textContent=pending+' to decide';chips();
 }
-$('lk').addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(!b)return;const box=b.closest('.dec');const id=box.dataset.id;const text=box.querySelector('p').textContent;decide(id,text,b.dataset.c);});
-$('clearOld').onclick=()=>{items=items.filter(it=>parseLines(it.text).some(x=>x.kind==='opt'&&!decided[hash(x.text)]));saveItems();if(!items.length)$('lk').innerHTML='<p class="note">Nothing waiting.</p>';render();};
+$('lk').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-c]');
+  if(b){const box=b.closest('.dec');const id=box.dataset.id;const text=box.querySelector('p').textContent;decide(id,text,b.dataset.c);return;}
+  const h=e.target.closest('button[data-h]');if(!h)return;const row=h.closest('.hrow');const id=row.dataset.id;const text=row.querySelector('p').firstChild.textContent;
+  if(h.dataset.h==='undo'){delete decided[id];saveDec();render();api('decide',{id,choice:'undo'}).catch(()=>{});return;}
+  if(h.dataset.h==='resend'&&decided[id]){tellJarvis(id,text,decided[id].c);}
+});
+$('clearOld').onclick=()=>{let n=0;items.forEach(it=>{const opts=parseLines(it.text).filter(x=>x.kind==='opt');if(opts.some(x=>!decided[hash(x.text)]))return;const g=gid(it);if(decided[g])return;decided[g]={c:'cleared',at:new Date().toISOString(),st:''};n++;saveChoice(g,it.text.slice(0,200),'cleared');});saveDec();render();stat(n?'Cleared '+n+' handled item'+(n>1?'s':'')+'.':'Nothing handled to clear yet.');};
+const dot=t=>/[.?!]$/.test(t)?t:t+'.';
+const MSG={
+  yes:t=>'Approved: '+dot(t)+' Go ahead with this now, following my normal approval rules, and tell me the result.',
+  done:t=>'Already done: '+dot(t)+' I already completed this myself, so do not do it again. Mark any matching task or reminder as done, and do not ask me about it again.',
+  no:t=>'Not now: '+dot(t)+' Do not do this, remove it from my pending decisions, and do not ask me about it again unless I bring it up. Leave any related task on my list as it is.'};
 async function decide(id,text,c){
-  decided[id]={c,at:new Date().toISOString(),st:'sending'};saveDec();render();
-  const msg=c==='yes'?('Approved: '+text+' Go ahead with this now, following my normal approval rules, and tell me the result.'):('Not now: '+text+' Do not do this now. Keep it on my list only if it still matters.');
-  say('user',(c==='yes'?'✓ Approve: ':'Not now: ')+text);
-  if(ws&&ws.readyState===1){ws.send(JSON.stringify({type:'user_message',text:msg}));decided[id].st='said on the call';saveDec();render();return;}
-  const ok=await order(msg);decided[id].st=ok?'JARVIS answered':'not confirmed';if(!ok)delete decided[id];saveDec();render();
+  decided[id]={c,at:new Date().toISOString(),st:'saving'};saveDec();render();
+  await saveChoice(id,text,c,'saved');
+  tellJarvis(id,text,c);
+}
+async function tellJarvis(id,text,c){
+  const msg=MSG[c](text);
+  say('user',(LABEL[c]||c)+': '+text);
+  const set=st=>{if(!decided[id])return;decided[id].st=st;saveDec();render();api('decide',{id,choice:'status',status:st}).catch(()=>{});};
+  if(ws&&ws.readyState===1){ws.send(JSON.stringify({type:'user_message',text:msg}));set('said on the call');return;}
+  set('sending to JARVIS');
+  const ok=await order(msg);set(ok?'JARVIS answered':'JARVIS not reached — tap Resend');
 }
 const normT=s=>String(s||'').replace(/\s+/g,' ').trim();
 function addLinks(text,sid,at,initial){
@@ -333,7 +371,7 @@ async function loadBoard(){if(!KEY){$('planBox').innerHTML='<p class="note">Open
     const md=x=>{const p=String(x).split('-');return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]+' '+(+p[2]);};const due=t.due?(od?'Overdue since '+md(t.due):t.due===today?'Due today':'Due '+md(t.due)):'';
     return '<div class="task"><span class="dot'+(od?' od':hi?' hi':'')+'"></span><div><div class="t">'+(t.id!=null?'<span class="note" style="margin-right:6px">#'+esc(t.id)+'</span>':'')+esc(t.title)+'</div><div class="s">'+[due,t.project,t.status&&t.status!=='open'?t.status.replace('_',' '):'',t.priority].filter(Boolean).map(esc).join(' · ')+'</div></div></div>';}).join(''):'<p class="note">No open tasks.</p>';
   chips();}
-render();pullLinks('',true);loadBoard();
+render();pullLinks('',true);loadBoard();syncDecisions();setInterval(syncDecisions,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDecisions();});
 
 // ---------- shared voice engine (same one the Talk window uses; keeps learning your voice) ----------
 let ws=null,gate=null,live=false,testing=false,enrolling=false,muted=false,lock=null,playHead=0,sources=[],lastInterrupt=0,sendBuf=[],sendLen=0,pendingText=[],statTimer=null,askRepeat=false,enrollMode='enroll',analyser=null,anaBuf=null,anaTimer=null;
