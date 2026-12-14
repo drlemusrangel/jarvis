@@ -80,7 +80,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 <body>
 <script>
 // Auto-update: if a newer version of this page is published, reload once to show it (GitHub Pages caches up to 10 minutes).
-(function(){const ME='talk-v4.2';function chk(){fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VERSION='(talk-v[0-9.]+)'/);if(m&&m[1]!==ME&&sessionStorage.getItem('jv_reloaded')!==m[1]){sessionStorage.setItem('jv_reloaded',m[1]);location.reload();}}).catch(()=>{});}
+(function(){const ME='talk-v4.3';function chk(){fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VERSION='(talk-v[0-9.]+)'/);if(m&&m[1]!==ME&&sessionStorage.getItem('jv_reloaded')!==m[1]){sessionStorage.setItem('jv_reloaded',m[1]);location.reload();}}).catch(()=>{});}
 chk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk();});})();
 </script>
 <canvas id="fx"></canvas>
@@ -237,7 +237,7 @@ const qsKey=new URLSearchParams(location.search).get('k')||'';
 let KEY=qsKey;try{if(qsKey)localStorage.setItem('jarvis_k',qsKey);else KEY=localStorage.getItem('jarvis_k')||'';}catch(e){}
 const VP_URL='https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis-voiceprint';
 const DASH='https://rafa12345lemusrangel.app.n8n.cloud/webhook/jarvis';
-const VERSION='talk-v4.2';
+const VERSION='talk-v4.3';
 const $=id=>document.getElementById(id);
 const JFX=window.JFX||{};
 const stat=s=>{$('stat').textContent=s;};
@@ -336,7 +336,7 @@ function addLinks(text,sid,at,initial){
 }
 let convId=null,linkTimer=null;
 async function pullLinks(conv,initial){if(!KEY)return;try{const j=await api('links',{conv:conv||''});const list=(j&&j.items)||[];for(let i=list.length-1;i>=0;i--)addLinks(list[i].panel,list[i].id,list[i].at,initial);}catch(e){}}
-function linkPolling(on){clearInterval(linkTimer);linkTimer=null;if(on)linkTimer=setInterval(()=>pullLinks(convId),4000);}
+function linkPolling(on){clearInterval(linkTimer);linkTimer=null;if(on)linkTimer=setInterval(()=>{if(!document.hidden)pullLinks(convId);},15000);}
 
 // ---------- conversation (kept between visits) ----------
 let txLog=[];try{txLog=JSON.parse(localStorage.getItem('jarvisTx')||'[]');}catch(e){txLog=[];}
@@ -371,7 +371,7 @@ async function loadBoard(){if(!KEY){$('planBox').innerHTML='<p class="note">Open
     const md=x=>{const p=String(x).split('-');return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]+' '+(+p[2]);};const due=t.due?(od?'Overdue since '+md(t.due):t.due===today?'Due today':'Due '+md(t.due)):'';
     return '<div class="task"><span class="dot'+(od?' od':hi?' hi':'')+'"></span><div><div class="t">'+(t.id!=null?'<span class="note" style="margin-right:6px">#'+esc(t.id)+'</span>':'')+esc(t.title)+'</div><div class="s">'+[due,t.project,t.status&&t.status!=='open'?t.status.replace('_',' '):'',t.priority].filter(Boolean).map(esc).join(' · ')+'</div></div></div>';}).join(''):'<p class="note">No open tasks.</p>';
   chips();}
-render();pullLinks('',true);loadBoard();syncDecisions();setInterval(syncDecisions,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDecisions();});
+render();pullLinks('',true);loadBoard();syncDecisions();setInterval(()=>{if(!document.hidden)syncDecisions();},300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDecisions();});
 
 // ---------- shared voice engine (same one the Talk window uses; keeps learning your voice) ----------
 let ws=null,gate=null,live=false,testing=false,enrolling=false,muted=false,lock=null,playHead=0,sources=[],lastInterrupt=0,sendBuf=[],sendLen=0,pendingText=[],statTimer=null,askRepeat=false,enrollMode='enroll',analyser=null,anaBuf=null,anaTimer=null;
@@ -446,7 +446,7 @@ async function start(){
       case 'error':V.diag('server_error',{msg:JSON.stringify(m).slice(0,300)});break;}};
   ws.onclose=ev=>{V.diag('call_closed',{code:ev.code,reason:String(ev.reason||'').slice(0,200),blocked:gate?+gate.blocked().toFixed(1):0,stats:gate?gate.stats():null});if(live)end(true);};
   ws.onerror=()=>stat('Connection problem. Tap Talk to reconnect.');
-  let last=Date.now();clearInterval(statTimer);statTimer=setInterval(()=>{if(!live){clearInterval(statTimer);return;}if(Date.now()-last>15000){last=Date.now();V.diag('call_stats',gate.stats());}},1000);
+  let last=Date.now();clearInterval(statTimer);statTimer=setInterval(()=>{if(!live){clearInterval(statTimer);return;}if(Date.now()-last>120000){last=Date.now();V.diag('call_stats',gate.stats());}},1000);
 }
 function end(fromServer){live=false;linkPolling(false);if(convId){const c=convId;setTimeout(()=>pullLinks(c),1500);setTimeout(()=>pullLinks(c),6000);}try{gate&&gate.flush();}catch(e){}const micOff=V.micRelease();try{ws&&ws.readyState<2&&ws.close();}catch(e){}ws=null;stopPlay();ui(false);try{lock&&lock.release();}catch(e){}lock=null;
   stat(micOff?(fromServer?'Call ended · microphone off. Your links stay below.':'Call ended · microphone off.'):'Call ended. Microphone release was not confirmed. Close this tab to stop it.');vfShow('Voice filter ON · listens only to you',0,false);
